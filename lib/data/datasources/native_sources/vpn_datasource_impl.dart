@@ -5,7 +5,7 @@ import 'package:trusttunnel/common/extensions/model_extensions.dart';
 import 'package:trusttunnel/common/logging/extensions/vpn_logger_extension.dart';
 import 'package:trusttunnel/common/utils/vpn_config_builder.dart';
 import 'package:trusttunnel/data/datasources/vpn_datasource.dart';
-import 'package:trusttunnel/data/model/routing_profile_data.dart';
+import 'package:trusttunnel/data/model/routing_profile.dart';
 import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/vpn_configuration_log_level.dart';
 import 'package:trusttunnel/data/model/vpn_log.dart';
@@ -89,7 +89,7 @@ class VpnDataSourceImpl implements VpnDataSource {
   @override
   Future<void> start({
     required ServerData server,
-    required RoutingProfileData routingProfile,
+    required RoutingProfile routingProfile,
     required List<String> excludedRoutes,
     required VpnConfigurationLogLevel logLevel,
     bool fallIntoRecovery = false,
@@ -98,7 +98,7 @@ class VpnDataSourceImpl implements VpnDataSource {
       fallIntoRecovery: fallIntoRecovery,
       configuration: buildVpnConfig(
         server: server,
-        routingProfile: routingProfile,
+        routingProfile: routingProfile.data,
         excludedRoutes: excludedRoutes,
         logLevel: logLevel,
       ),
@@ -139,17 +139,18 @@ class VpnDataSourceImpl implements VpnDataSource {
     return _loggingVpnObserver?.runCommandWithResult('requestState', command) ?? command();
   }
 
+  /// {@macro vpn_data_source_update_configuration}
   @override
   Future<void> updateConfiguration({
     required ServerData server,
-    required RoutingProfileData routingProfile,
+    required RoutingProfile routingProfile,
     required List<String> excludedRoutes,
     required VpnConfigurationLogLevel logLevel,
   }) async {
     Future<void> command() => _platformApi.updateConfiguration(
       configuration: buildVpnConfig(
         server: server,
-        routingProfile: routingProfile,
+        routingProfile: routingProfile.data,
         excludedRoutes: excludedRoutes,
         logLevel: logLevel,
       ),

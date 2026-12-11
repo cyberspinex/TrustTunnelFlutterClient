@@ -27,6 +27,7 @@ import 'package:trusttunnel/di/model/repository_factory.dart';
 import 'package:trusttunnel/di/widgets/dependency_scope.dart';
 import 'package:trusttunnel/feature/app/app.dart';
 import 'package:trusttunnel/feature/routing/routing/widgets/scope/routing_scope.dart';
+import 'package:trusttunnel/feature/routing/routing_details/model/routing_profile_name.dart';
 import 'package:trusttunnel/feature/routing/routing_details/widgets/routing_details_screen_app_bar_action.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope.dart';
 import 'package:trusttunnel/feature/settings/app_logging/widgets/scope/app_logging_scope.dart';
@@ -76,7 +77,15 @@ class _Repositories extends Fake
   ];
   @override
   Future<List<RoutingProfile>> getAllProfiles() async => [
-    RoutingProfile(id: '2', data: const RoutingProfileData.empty()),
+    RoutingProfile(
+      id: '2',
+      data: RoutingProfileData(
+        name: RoutingProfileName.custom('Local rules'),
+        defaultMode: RoutingMode.vpn,
+        bypassRules: const [],
+        vpnRules: const [],
+      ),
+    ),
   ];
   @override
   Future<List<String>> getExcludedRoutes() async => [];
@@ -90,6 +99,14 @@ class _NativeVpn extends Fake implements VpnRepository {
   final commands = <String>[];
   final states = StreamController<VpnState>.broadcast();
   VpnState state = VpnState.disconnected;
+  String? savedServerId;
+  @override
+  Future<String?> getSavedVpnProfileServerId() async => savedServerId;
+  @override
+  Future<void> saveVpnProfileServerId(String serverId) async {
+    savedServerId = serverId;
+  }
+
   @override
   Future<Stream<VpnState>> listenToStates() async => states.stream;
   @override
@@ -111,6 +128,7 @@ class _NativeVpn extends Fake implements VpnRepository {
   @override
   Future<void> stop() async {
     commands.add('stop');
+    savedServerId = null;
     states.add(state = VpnState.disconnected);
   }
 
@@ -265,7 +283,7 @@ void main() {
       Navigator.of(tester.element(deleteLabel)).pop();
       await tester.pumpAndSettle();
       expect(vpn.state, VpnState.connected);
-      expect(vpn.currentlyConnectedServerId, '1');
+      expect(vpn.activeServerId, '1');
       expect(nativeVpn.commands, connected);
       expect(VpnScope.vpnControllerOf(home, listen: false), same(vpn));
       vpn.disconnect();

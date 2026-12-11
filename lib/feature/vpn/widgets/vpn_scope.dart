@@ -6,6 +6,7 @@ import 'package:adguard_logger/adguard_logger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter/widgets.dart';
+import 'package:trusttunnel/common/extensions/model_extensions.dart';
 import 'package:trusttunnel/data/model/vpn_log.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/data/repository/vpn_repository.dart';
@@ -22,6 +23,7 @@ import 'package:trusttunnel/feature/vpn/models/vpn_configuration_sources.dart';
 import 'package:trusttunnel/feature/vpn/models/vpn_exit_mode.dart';
 import 'package:trusttunnel/feature/vpn/widgets/vpn_scope_controller.dart';
 import 'package:trusttunnel/feature/vpn/widgets/vpn_scope_exit_handling_mixin.dart';
+import 'package:vpn_plugin/platform_api.g.dart' show VpnManagerState;
 
 /// {@template vpn_scope}
 /// Provides access to VPN state, logs, and control operations to a widget subtree.
@@ -104,6 +106,11 @@ class VpnScope extends StatefulWidget {
   /// Defaults to [VpnState.disconnected].
   final VpnState initialState;
 
+  /// Server of the saved system profile, restored when a session started outside the app.
+  ///
+  /// Shown only if [initialState] is [VpnState.connected]; later connections re-read it.
+  final String? savedVpnProfileServerId;
+
   /// Widget subtree that receives access to the scope.
   final Widget child;
 
@@ -113,6 +120,7 @@ class VpnScope extends StatefulWidget {
     required this.child,
     required this.vpnRepository,
     this.initialState = VpnState.disconnected,
+    this.savedVpnProfileServerId,
     super.key,
   });
 
@@ -242,7 +250,7 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
   VpnState get state => _controller.state.vpnState;
 
   @override
-  String? get currentlyConnectedServerId => _controller.state.currentlyConnectedServerId;
+  String? get activeServerId => _controller.state.activeServerId;
 
   @override
   bool get isExitProcessing => _controller.state.isExitProcessing;
@@ -289,22 +297,40 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
       notifyOperationError: _onOperationError,
       onExitStopped: completeVpnExitStop,
       initialState: widget.initialState,
+      savedVpnProfileServerId: widget.savedVpnProfileServerId,
+      waitForAndroidSession: Platform.isAndroid,
     );
     _vpnChangesListenable = Listenable.merge([_controller, _logsController]);
     if (Platform.isAndroid) {
       _tileSessionSub = const EventChannel('trusttunnel/tile_session')
           .receiveBroadcastStream()
-          .listen((value) {
-            final tile = value as Map<Object?, Object?>?;
-            _controller.onTileSessionChanged(tile?['id'] as String?, tile?['digest'] as String?);
-          }, onError: _onSubscriptionError);
+          .where((event) => event != null)
+          .map((event) {
+            final snapshot = event as Map<Object?, Object?>;
+            final id = snapshot['id'] as String?;
+            final digest = snapshot['digest'] as String?;
+            return (
+              state: VpnStateFromApi.parse(VpnManagerState.values[snapshot['state'] as int]),
+              revision: snapshot['revision'] as int,
+              tile: id != null && digest != null ? (id: id, digest: digest) : null,
+            );
+          })
+          .listen(
+            (event) => _controller.onNativeStateChanged(
+              event.state,
+              androidRevision: event.revision,
+              tileSession: event.tile,
+            ),
+            onError: _controller.onSourceError,
+          );
     }
 
     // VPN also runs while minimized, when only the tray is visible. Listen to settings directly
     // so synchronization does not depend on Flutter scheduling a frame or rebuilding this scope.
     sources.addListener(_controller.onSourcesChanged);
     _appLifecycleListener = AppLifecycleListener(
-      onResume: _controller.onResumed,
+      // Android continuously replays status together with session identity.
+      onResume: Platform.isAndroid ? null : _controller.onResumed,
       onExitRequested: _onExitRequested,
     );
 
@@ -320,7 +346,7 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
       controller: this,
       logs: _logsController.logs,
       state: state,
-      currentlyConnectedServerId: currentlyConnectedServerId,
+      activeServerId: activeServerId,
       isExitProcessing: isExitProcessing,
       operationErrors: _operationErrorNotifier,
       child: child!,
@@ -402,7 +428,12 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
         return;
       }
 
-      _vpnStreamSub = stream.listen(_controller.onNativeStateChanged, onError: _controller.onSourceError);
+      // Keep repository state logging and error handling on Android. Its bare status
+      // may arrive on either side of the session snapshot and cannot identify the tunnel.
+      _vpnStreamSub = stream.listen(
+        Platform.isAndroid ? null : _controller.onNativeStateChanged,
+        onError: _controller.onSourceError,
+      );
     } catch (error, stackTrace) {
       _controller.onSourceError(error, stackTrace);
     }
@@ -438,8 +469,8 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
     unawaited(_logStreamSub?.cancel().catchError(_onSubscriptionError));
     unawaited(_vpnStreamSub?.cancel().catchError(_onSubscriptionError));
 
-    _controller.dispose();
     unawaited(_tileSessionSub?.cancel().catchError(_onSubscriptionError));
+    _controller.dispose();
     _logsController.dispose();
     _operationErrorNotifier.dispose();
     super.dispose();
@@ -458,14 +489,14 @@ class _InheritedVpnScope extends InheritedModel<VpnAspect> implements LogControl
   final List<VpnLog> logs;
 
   final VpnState state;
-  final String? currentlyConnectedServerId;
+  final String? activeServerId;
   final bool isExitProcessing;
   final Listenable operationErrors;
 
   const _InheritedVpnScope({
     required this.controller,
     required this.state,
-    required this.currentlyConnectedServerId,
+    required this.activeServerId,
     required this.isExitProcessing,
     required this.logs,
     required this.operationErrors,
@@ -492,8 +523,7 @@ class _InheritedVpnScope extends InheritedModel<VpnAspect> implements LogControl
   }
 
   bool _shouldNotifyVpnController(_InheritedVpnScope oldWidget) {
-    final hasConnectionChanged =
-        oldWidget.state != state || oldWidget.currentlyConnectedServerId != currentlyConnectedServerId;
+    final hasConnectionChanged = oldWidget.state != state || oldWidget.activeServerId != activeServerId;
 
     return hasConnectionChanged || oldWidget.isExitProcessing != isExitProcessing;
   }

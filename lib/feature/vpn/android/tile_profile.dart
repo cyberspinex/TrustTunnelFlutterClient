@@ -5,6 +5,8 @@ import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trusttunnel/common/error/model/enum/presentation_field_exception_code.dart';
+import 'package:trusttunnel/common/error/model/enum/presentation_field_name.dart';
 import 'package:trusttunnel/common/logging/app_logger.dart';
 import 'package:trusttunnel/common/utils/vpn_config_builder.dart';
 import 'package:trusttunnel/data/database/app_database.dart';
@@ -32,8 +34,23 @@ Future<Map<String, String>> readTileProfile(AppDatabase db, VpnConfigurationLogL
 
       final id = choices.first.read(servers.id)!.toString();
       final server = await ServerDataSourceImpl.readServer(db, id);
-      if (ServerDetailsServiceImpl().validateData(data: server.serverData).isNotEmpty)
-        return {'error': 'invalid_profile'};
+      final errors = ServerDetailsServiceImpl().validateData(data: server.serverData);
+      if (errors.any((field) => field.code == PresentationFieldExceptionCode.maxLengthExceeded)) {
+        return {'error': 'tls_too_long'};
+      }
+      if (errors.any((field) => field.fieldName == PresentationFieldName.dnsServers)) {
+        return {'error': 'invalid_dns'};
+      }
+      const tlsFields = {
+        PresentationFieldName.clientRandom,
+        PresentationFieldName.clientRandomMask,
+        PresentationFieldName.clientRandomValue,
+        PresentationFieldName.clientRandomAuthKey,
+        PresentationFieldName.clientRandomAuthKeySlash,
+        PresentationFieldName.clientRandomAuthKeyValue,
+      };
+      if (errors.any((field) => tlsFields.contains(field.fieldName))) return {'error': 'invalid_tls'};
+      if (errors.isNotEmpty) return {'error': 'invalid_profile'};
       final routing = await RoutingDataSourceImpl(database: db).getProfileById(id: server.serverData.routingProfileId);
       final config = buildVpnConfig(
         server: server.serverData,

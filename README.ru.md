@@ -18,6 +18,12 @@ TrustTunnel NAVQS — неофициальный форк [TrustTunnel Flutter C
 
 Чтобы пользоваться плиткой, сначала настрой сервер по умолчанию в NAVQS и выдай разрешение Android на VPN, когда система его запросит. Затем открой редактирование панели быстрых настроек и добавь плитку TrustTunnel NAVQS.
 
+## Сборка Android-адаптера
+
+В рабочей копии форка выполни `make init`. Для доступа к GitHub Packages укажи имя пользователя в `GITHUB_ACTOR` и токен с правом `read:packages` в `GPR_KEY`. Затем выполни `make prepare-android-app-vpn` из корня проекта.
+
+Команда собирает адаптер из коммита, указанного в `android/app-vpn-sdk.rev`, и включает ARM64-движок версии `1.3.0-rc.3`. При сборке APK Gradle берёт AAR из `android/.navqs-sdk`.
+
 ## Документация оригинального проекта
 
 Инструкции по сборке и настройке VPN приведены в [английском README](README.md#upstream-documentation).

@@ -14,6 +14,9 @@
     <string name="qs_no_server">Добавьте сервер в приложении</string>
     <string name="qs_choose_server">Выберите сервер в приложении</string>
     <string name="qs_invalid_profile">Проверьте настройки сервера в приложении</string>
+    <string name="qs_tls_too_long">Значение Client Random превышает предел в 64 символа</string>
+    <string name="qs_invalid_tls">Некорректное значение Client Random или ключа. Проверьте настройки TLS в приложении</string>
+    <string name="qs_invalid_dns">Некорректный адрес DNS-сервера. Проверьте профиль в приложении</string>
     <string name="qs_profile_changed">Выбор сервера изменился. Нажмите ещё раз</string>
     <string name="qs_failed">Ошибка подключения. Нажмите для повтора</string>
     <string name="qs_stop_failed">Не удалось отключиться. Повторите попытку</string>

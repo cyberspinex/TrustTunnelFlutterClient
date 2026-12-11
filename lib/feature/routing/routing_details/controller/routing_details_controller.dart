@@ -5,11 +5,13 @@ import 'package:trusttunnel/common/controller/controller/state_controller.dart';
 import 'package:trusttunnel/common/error/exception_utils.dart';
 import 'package:trusttunnel/common/error/model/presentation_code_exception.dart';
 import 'package:trusttunnel/common/error/model/presentation_exception.dart';
+import 'package:trusttunnel/common/utils/routing_profile_utils.dart';
 import 'package:trusttunnel/data/model/routing_mode.dart';
 import 'package:trusttunnel/data/model/routing_profile_data.dart';
 import 'package:trusttunnel/data/repository/routing_repository.dart';
 import 'package:trusttunnel/feature/routing/routing_details/controller/routing_details_states.dart';
 import 'package:trusttunnel/feature/routing/routing_details/domain/service/routing_details_service.dart';
+import 'package:trusttunnel/feature/routing/routing_details/model/routing_profile_name.dart';
 
 /// {@template products_controller}
 /// Controller for managing products and purchase operations.
@@ -27,8 +29,14 @@ final class RoutingDetailsController extends BaseStateController<RoutingDetailsS
     super.initialState = const RoutingDetailsState.initial(),
   });
 
-  /// Make a purchase for the given product ID
-  void fetch() {
+  /// Loads the profile or generates a name for a new profile.
+  ///
+  /// [defaultProfileName] is the localized name of the built-in profile.
+  /// [formatNewProfileName] formats a candidate name for a given index.
+  void fetch({
+    required String defaultProfileName,
+    required String Function(int number) formatNewProfileName,
+  }) {
     handle(
       () async {
         setState(
@@ -41,11 +49,29 @@ final class RoutingDetailsController extends BaseStateController<RoutingDetailsS
 
         if (_profileId == null) {
           final profiles = await _repository.getAllProfiles();
+          final occupiedNames = profiles.map(
+            (profile) => RoutingProfileUtils.displayName(
+              name: profile.data.name,
+              defaultProfileName: defaultProfileName,
+            ),
+          );
+          final name = RoutingProfileName.custom(
+            _detailsService.getNewProfileName(
+              occupiedNames: occupiedNames,
+              formatName: formatNewProfileName,
+            ),
+          );
+          final data =
+              state.data?.copyWith(name: name) ??
+              RoutingProfileData(
+                name: name,
+                defaultMode: RoutingMode.vpn,
+                bypassRules: const [],
+                vpnRules: const [],
+              );
           setState(
             RoutingDetailsState.idle(
-              data: state.data.copyWith(
-                name: _detailsService.getNewProfileName(profiles.map((p) => p.data.name).toSet()),
-              ),
+              data: data,
               initialData: state.initialData,
               hasInvalidRules: state.hasInvalidRules,
             ),
@@ -93,13 +119,16 @@ final class RoutingDetailsController extends BaseStateController<RoutingDetailsS
 
   void submit(VoidCallback onSaved) => handle(
     () async {
-      var profileId = _profileId;
+      final data = state.data;
+      if (data == null) {
+        return;
+      }
+
+      final profileId = _profileId;
       if (profileId == null) {
-        profileId = (await _repository.addNewProfile(
-          state.data,
-        )).id;
+        await _repository.addNewProfile(data);
       } else {
-        await _repository.saveRoutingRules(id: profileId, data: state.data);
+        await _repository.saveRoutingRules(id: profileId, data: data);
       }
 
       onSaved();
@@ -112,6 +141,12 @@ final class RoutingDetailsController extends BaseStateController<RoutingDetailsS
     VoidCallback onCleared,
   ) => handle(
     () async {
+      final data = state.data;
+      final profileId = _profileId;
+      if (data == null || profileId == null) {
+        return;
+      }
+
       setState(
         RoutingDetailsState.loading(
           data: state.data,
@@ -120,15 +155,15 @@ final class RoutingDetailsController extends BaseStateController<RoutingDetailsS
         ),
       );
 
-      await _repository.removeAllRules(id: _profileId!);
+      await _repository.removeAllRules(id: profileId);
 
       setState(
         RoutingDetailsState.idle(
-          data: state.data.copyWith(
+          data: data.copyWith(
             vpnRules: [],
             bypassRules: [],
           ),
-          initialData: state.initialData.copyWith(
+          initialData: state.initialData?.copyWith(
             vpnRules: [],
             bypassRules: [],
           ),
@@ -144,6 +179,12 @@ final class RoutingDetailsController extends BaseStateController<RoutingDetailsS
 
   void changeDefaultRoutingMode(RoutingMode mode, VoidCallback onChanged) => handle(
     () async {
+      final data = state.data;
+      final profileId = _profileId;
+      if (data == null || profileId == null) {
+        return;
+      }
+
       setState(
         RoutingDetailsState.loading(
           data: state.data,
@@ -152,12 +193,12 @@ final class RoutingDetailsController extends BaseStateController<RoutingDetailsS
         ),
       );
 
-      await _repository.setDefaultRoutingMode(id: _profileId!, mode: mode);
+      await _repository.setDefaultRoutingMode(id: profileId, mode: mode);
 
       setState(
         RoutingDetailsState.idle(
-          data: state.data.copyWith(defaultMode: mode),
-          initialData: state.initialData.copyWith(defaultMode: mode),
+          data: data.copyWith(defaultMode: mode),
+          initialData: state.initialData?.copyWith(defaultMode: mode),
           hasInvalidRules: state.hasInvalidRules,
         ),
       );

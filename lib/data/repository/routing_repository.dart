@@ -4,8 +4,12 @@ import 'package:trusttunnel/data/datasources/routing_datasource.dart';
 import 'package:trusttunnel/data/model/routing_mode.dart';
 import 'package:trusttunnel/data/model/routing_profile.dart';
 import 'package:trusttunnel/data/model/routing_profile_data.dart';
+import 'package:trusttunnel/feature/routing/routing_details/model/routing_profile_name.dart';
 
 abstract class RoutingRepository {
+  /// Saves a new profile with a custom name.
+  ///
+  /// Throws [ArgumentError] if [request] uses the localized default name.
   Future<RoutingProfile> addNewProfile(RoutingProfileData request);
 
   Future<List<RoutingProfile>> getAllProfiles();
@@ -14,7 +18,8 @@ abstract class RoutingRepository {
 
   Future<void> saveRoutingRules({required String id, required RoutingProfileData data});
 
-  Future<void> setProfileName({required String id, required String name});
+  /// Stores [name]. Only the built-in profile can use the localized default name.
+  Future<void> setProfileName({required String id, required RoutingProfileName name});
 
   Future<void> setRules({required String id, required RoutingMode mode, required List<String> rules});
 
@@ -55,7 +60,7 @@ class RoutingRepositoryImpl implements RoutingRepository {
       _routingDataSource.setDefaultRoutingMode(id: id, mode: mode);
 
   @override
-  Future<void> setProfileName({required String id, required String name}) =>
+  Future<void> setProfileName({required String id, required RoutingProfileName name}) =>
       _routingDataSource.setProfileName(id: id, name: name);
 
   @override

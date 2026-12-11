@@ -1,3 +1,4 @@
+import 'package:trusttunnel/common/models/value_data.dart';
 import 'package:trusttunnel/common/utils/server_endpoint_encoder.dart';
 import 'package:trusttunnel/common/utils/validation_utils.dart';
 import 'package:trusttunnel/common/utils/vpn_mode_encoder.dart';
@@ -39,7 +40,13 @@ Configuration buildVpnConfig({
       VpnConfigurationLogLevel.debug => ConfigurationLogLevel.debug,
     },
     vpnMode: VpnModeEncoder().convert(routingProfile.defaultMode),
-    endpoint: ServerEndpointEncoder(exclusions: [...addresses, ...domains]).convert(server),
+    endpoint: ServerEndpointEncoder(exclusions: [...addresses, ...domains]).convert(
+      server.copyWith(
+        dnsServers: server.normalizedDnsServers,
+        tlsPrefix: ValueData(server.tlsPrefix?.trim()),
+        clientRandomAuthKey: ValueData(server.clientRandomAuthKey?.trim()),
+      ),
+    ),
     tun: Tun(excludedRoutes: excludedRoutes),
     socks: const Socks(),
   );

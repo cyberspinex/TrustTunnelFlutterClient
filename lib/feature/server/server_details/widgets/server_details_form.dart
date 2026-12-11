@@ -155,7 +155,10 @@ class _ServerDetailsFormState extends State<ServerDetailsForm> {
           CustomDropdownMenu<RoutingProfile>.expanded(
             value: _pickedRoutingProfile,
             values: _routingProfiles,
-            toText: (value) => value.data.name,
+            toText: (value) => RoutingProfileUtils.displayName(
+              name: value.data.name,
+              defaultProfileName: context.ln.defaultProfile,
+            ),
             labelText: context.ln.routingProfile,
             onChanged: (profile) => _onDataChanged(
               context,
@@ -171,9 +174,10 @@ class _ServerDetailsFormState extends State<ServerDetailsForm> {
               helper: context.ln.enterDnsServerHelper,
               minLines: 1,
               maxLines: 4,
+              maintainHintSize: false,
               onChanged: (dns) => _onDataChanged(
                 context,
-                dnsServers: dns.trim().split('\n'),
+                dnsServers: dns.isEmpty ? const [] : dns.split('\n'),
               ),
               error: ValidationUtils.getErrorString(
                 context,
@@ -377,8 +381,6 @@ class _TlsAuthenticationField extends StatelessWidget {
       hint: context.ln.clientRandomHint,
       label: context.ln.clientRandomLabel,
       helper: context.ln.clientRandomHelper,
-      counter: const SizedBox.shrink(),
-      maxLength: 64,
       onChanged: onClientRandomChanged,
       error: _getTlsError(context),
     ),
@@ -388,8 +390,6 @@ class _TlsAuthenticationField extends StatelessWidget {
       hint: context.ln.clientRandomAuthKeyHint,
       label: context.ln.clientRandomAuthKeyLabel,
       helper: context.ln.clientRandomAuthKeyHelper,
-      counter: const SizedBox.shrink(),
-      maxLength: 64,
       onChanged: onClientRandomAuthKeyChanged,
       error: _getTlsError(context),
     ),
@@ -403,8 +403,8 @@ class _TlsAuthenticationField extends StatelessWidget {
         PresentationFieldName.clientRandomValue,
       ],
       TlsAuthenticationType.clientRandomAuthKey => const [
-        PresentationFieldName.clientRandomAuthKeySlash,
         PresentationFieldName.clientRandomAuthKey,
+        PresentationFieldName.clientRandomAuthKeySlash,
         PresentationFieldName.clientRandomAuthKeyValue,
       ],
     };

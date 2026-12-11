@@ -10,6 +10,7 @@ import 'package:trusttunnel/data/datasources/local_sources/routing_datasource_im
 import 'package:trusttunnel/data/model/routing_mode.dart';
 import 'package:trusttunnel/data/model/routing_profile_data.dart';
 import 'package:trusttunnel/data/model/vpn_configuration_log_level.dart';
+import 'package:trusttunnel/feature/routing/routing_details/model/routing_profile_name.dart';
 import 'package:trusttunnel/feature/vpn/android/tile_profile.dart';
 
 void main() {
@@ -90,7 +91,12 @@ void main() {
       final routing = RoutingDataSourceImpl(database: db);
       await routing.saveRoutingRules(
         id: '0',
-        data: const RoutingProfileData.empty(defaultMode: RoutingMode.vpn, bypassRules: ['original.example.org']),
+        data: const RoutingProfileData(
+          name: RoutingProfileName.defaultProfile(),
+          defaultMode: RoutingMode.vpn,
+          bypassRules: ['original.example.org'],
+          vpnRules: [],
+        ),
       );
       final before = (await read(db))['config'];
       await db.customStatement(
@@ -100,7 +106,8 @@ void main() {
       await expectLater(
         routing.saveRoutingRules(
           id: '0',
-          data: const RoutingProfileData.empty(
+          data: const RoutingProfileData(
+            name: RoutingProfileName.defaultProfile(),
             defaultMode: RoutingMode.bypass,
             bypassRules: [],
             vpnRules: ['invalid.example.org'],

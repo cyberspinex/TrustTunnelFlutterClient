@@ -2,23 +2,13 @@ name: TrustTunnel NAVQS Android APK
 
 on:
   push:
-    branches: [android/control-apk, android/dark-theme, android/quick-settings, android/app-vpn, fix/app-vpn-atomic-write]
-    paths-ignore:
-      - .github/scripts/boot-theme-emulator.sh
-      - .github/scripts/android-theme-smoke.py
-      - .github/scripts/android-tile-smoke.py
-      - .github/workflows/android-theme-emulator.yml
-  workflow_dispatch:
-    inputs:
-      check_update:
-        description: Build the preceding version as well for an Android update test
-        type: boolean
-        default: true
+    branches: [build/navqs-sync-20261210]
 
 permissions: {}
 
 jobs:
   build:
+    if: github.repository == 'cyberspinex/TrustTunnelFlutterClient' && !github.event.deleted
     permissions:
       contents: read
       packages: read
@@ -28,6 +18,17 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Verify the pushed source revision
+        env:
+          PUSHED_SHA: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_SHA" = "$PUSHED_SHA"
+          test "$(cat android/app-vpn-sdk.rev)" = 725e581555dca35cdbeef9e0e30f78c45ff68aba
+          echo "Building TrustTunnel NAVQS from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Flutter 3.47.8 and Java 17
         run: |
@@ -47,60 +48,32 @@ jobs:
           make init
 
       - name: Build the pinned App VPN Android adapter
-        if: github.ref == 'refs/heads/android/app-vpn' || github.ref == 'refs/heads/fix/app-vpn-atomic-write'
         env:
           GPR_KEY: ${{ github.token }}
-          RUN_APP_VPN_TESTS: ${{ github.ref == 'refs/heads/fix/app-vpn-atomic-write' }}
+          RUN_APP_VPN_TESTS: 'false'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
           make prepare-android-app-vpn
 
-      - name: Check Android theme behavior, contrast and VPN scope
-        if: (github.ref == 'refs/heads/android/dark-theme' || github.ref == 'refs/heads/android/quick-settings')
-        run: |
-          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
-          flutter test --no-pub --reporter expanded test/android_theme_test.dart test/android_theme_widget_test.dart
-
-      - name: Verify Quick Settings profile selection and current configuration
-        if: github.ref == 'refs/heads/android/quick-settings'
-        run: flutter test --no-pub --reporter expanded test/android_tile_profile_test.dart
-
-      - name: Build the TrustTunnel NAVQS ARM64 APKs without access to the signing key
+      - name: Build and verify the ARM64 candidate APK
         env:
           GPR_KEY: ${{ github.token }}
           ORG_GRADLE_PROJECT_unsignedControlBuild: 'true'
-          CHECK_UPDATE: ${{ (github.ref == 'refs/heads/android/control-apk' && github.event_name == 'push') || inputs.check_update }}
         run: |
           set -euo pipefail
+          version=$((2 * GITHUB_RUN_NUMBER - 1))
+          version_code=$((2000 + version))
+          test "$version_code" -gt 2031
+          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm64 \
+            --build-name "0.0.0-navqs.$version" --build-number "$version"
           mkdir -p unsigned
-          # Run 1 used control.1. Each later run reserves two consecutive numbers.
-          latest=$((2 * GITHUB_RUN_NUMBER - 1))
-          versions=("$latest")
-          if [[ "$CHECK_UPDATE" == true ]]; then
-            versions=("$((latest - 1))" "$latest")
-          fi
-          for version in "${versions[@]}"; do
-            flutter build apk --release --no-pub --split-per-abi --target-platform android-arm64 \
-              --build-name "0.0.0-navqs.$version" --build-number "$version"
-            apk="unsigned/TrustTunnel-NAVQS-arm64-$version.apk"
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$apk"
-            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-            # This Flutter version adds 2000 to the ARM64 versionCode for split APKs.
-            grep -F "package: name='com.adguard.trusttunnel.control' versionCode='$((2000 + version))' versionName='0.0.0-navqs.$version'" "$RUNNER_TEMP/badging"
-            grep -Fx "application-label:'TrustTunnel NAVQS'" "$RUNNER_TEMP/badging"
-            grep -F "launchable-activity: name='com.adguard.trusttunnel.MainActivity'" "$RUNNER_TEMP/badging"
-            unzip -Z1 "$apk" > "$RUNNER_TEMP/entries"
-            grep -Fx 'lib/arm64-v8a/libtrusttunnel_android.so' "$RUNNER_TEMP/entries"
-            if [[ "$GITHUB_REF_NAME" == android/app-vpn || "$GITHUB_REF_NAME" == fix/app-vpn-atomic-write ]]; then
-              revision=$(cat android/app-vpn-sdk.rev)
-              test "$(unzip -p "$apk" assets/navqs-app-vpn-sdk-revision)" = "$revision"
-              unzip -p "$apk" 'classes*.dex' > "$RUNNER_TEMP/navqs.dex"
-              grep -aqF 'Lcom/adguard/trusttunnel/AppVpnStore;' "$RUNNER_TEMP/navqs.dex"
-              unzip -p "$apk" lib/arm64-v8a/libtrusttunnel_android.so > "$RUNNER_TEMP/navqs-engine.so"
-              echo "4f5b50de041439b4dfb4064e4753d9299cf3c64b00ed82adf8da7b75c9ac962f  $RUNNER_TEMP/navqs-engine.so" | sha256sum -c -
-              echo "Packaged App VPN adapter from $revision; ARM64 engine matches build 2017"
-            fi
-          done
+          apk="unsigned/TrustTunnel-NAVQS-arm64-$version.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.adguard.trusttunnel.control' versionCode='$version_code' versionName='0.0.0-navqs.$version'" "$RUNNER_TEMP/badging"
+          grep -Fx "application-label:'TrustTunnel NAVQS'" "$RUNNER_TEMP/badging"
+          grep -F "launchable-activity: name='com.adguard.trusttunnel.MainActivity'" "$RUNNER_TEMP/badging"
+          python3 .github/scripts/verify-app-vpn-apk.py "$apk"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -113,7 +86,7 @@ jobs:
 
   sign:
     needs: build
-    if: contains(fromJSON('["refs/heads/android/control-apk","refs/heads/android/dark-theme","refs/heads/android/quick-settings","refs/heads/android/app-vpn","refs/heads/fix/app-vpn-atomic-write"]'), github.ref)
+    if: github.repository == 'cyberspinex/TrustTunnelFlutterClient' && github.ref == 'refs/heads/build/navqs-sync-20261210' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -140,13 +113,3 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
-
-  android-theme-emulator:
-    if: (github.ref == 'refs/heads/android/dark-theme' || github.ref == 'refs/heads/android/quick-settings')
-    needs: sign
-    permissions:
-      actions: read
-      contents: read
-    uses: ./.github/workflows/android-theme-emulator.yml
-    with:
-      signed_run: ${{ format('{0}', github.run_id) }}

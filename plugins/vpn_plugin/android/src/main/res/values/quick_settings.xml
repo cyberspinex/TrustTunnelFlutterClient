@@ -14,6 +14,9 @@
     <string name="qs_no_server">Add a server in the app</string>
     <string name="qs_choose_server">Choose a server in the app</string>
     <string name="qs_invalid_profile">Check the server settings in the app</string>
+    <string name="qs_tls_too_long">Client Random exceeds the 64-character limit</string>
+    <string name="qs_invalid_tls">Invalid Client Random value or auth key. Check TLS settings in the app</string>
+    <string name="qs_invalid_dns">Invalid DNS server address. Check the profile in the app</string>
     <string name="qs_profile_changed">Server selection changed. Tap again</string>
     <string name="qs_failed">Connection failed. Tap to retry</string>
     <string name="qs_stop_failed">Could not disconnect. Try again</string>

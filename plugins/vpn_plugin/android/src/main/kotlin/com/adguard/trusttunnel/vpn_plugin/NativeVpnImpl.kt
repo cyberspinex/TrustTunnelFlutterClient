@@ -42,9 +42,33 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
     private var tileSession: Map<String, String>? = null
     private var awaitingConnection = false
     private var problem: Int? = null
-    val states = ReplayStream { state.ordinal }
-    val tileSessions = ReplayStream { tileSession }
+    private var sessionRevision = 0L
     val queryLogHandler = QueryLogStreamHandler()
+    val states = ReplayStream { state.ordinal }
+    val tileSessions = ReplayStream {
+        // A newly attached engine may subscribe before the SDK has reported its first state.
+        if (!known) null else {
+            val status = if (tileSession != null && state == VpnManagerState.DISCONNECTED) {
+                VpnManagerState.CONNECTING
+            } else state
+            mapOf(
+                "revision" to sessionRevision,
+                "state" to status.ordinal,
+                "id" to tileSession?.get("id"),
+                "digest" to tileSession?.get("digest")
+            )
+        }
+    }
+
+    private fun publishSession() {
+        sessionRevision++
+        tileSessions.emit()
+    }
+
+    private fun publishState() {
+        publishSession()
+        states.emit()
+    }
 
     init {
         VpnService.initialize(context)
@@ -92,7 +116,6 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
                 appVpnError()?.let { problem = it }
                 awaitingConnection = false
                 tileSession = null
-                tileSessions.emit()
                 if (stage == Stage.STARTING || stage == Stage.STOPPING) setStage(Stage.IDLE)
             } else {
                 problem = null
@@ -100,7 +123,7 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
                 if (stage == Stage.PROFILE || stage == Stage.PERMISSION) invalidate()
                 if (next == VpnManagerState.CONNECTED) awaitingConnection = false
             }
-            states.emit()
+            publishState()
             refresh()
             if (initial) {
                 val action = firstAction
@@ -213,7 +236,7 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
         problem = null
         awaitingConnection = false
         if (!sentStart && state == VpnManagerState.DISCONNECTED) {
-            states.emit()
+            publishState()
             refresh()
             return
         }
@@ -281,10 +304,10 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
                 val digest = MessageDigest.getInstance("SHA-256").digest(config.toByteArray(Charsets.UTF_8))
                 mapOf("id" to it, "digest" to digest.joinToString("") { byte -> "%02x".format(byte) })
             }
-            tileSessions.emit()
             awaitingConnection = true
             setStage(Stage.STARTING)
             VpnService.start(context, config, recovery)
+            if (externalId != null) publishSession()
         } catch (_: RuntimeException) {
             fail(R.string.qs_failed)
         }
@@ -308,11 +331,10 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
         awaitingConnection = false
         if (state == VpnManagerState.DISCONNECTED) {
             tileSession = null
-            tileSessions.emit()
         }
         invalidate()
         problem = message
-        states.emit()
+        publishState()
         refresh()
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }

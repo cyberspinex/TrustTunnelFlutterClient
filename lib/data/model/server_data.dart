@@ -43,6 +43,13 @@ class ServerData {
   /// The list is expected to be treated as immutable by callers.
   final List<String> dnsServers;
 
+  /// Old profiles can contain padding and empty DNS rows between addresses.
+  List<String> get normalizedDnsServers => dnsServers
+      .map((address) => address.trim())
+      .where((address) => address.isNotEmpty)
+      .toSet()
+      .toList();
+
   /// Routing profile applied when connecting to this server.
   final String routingProfileId;
 

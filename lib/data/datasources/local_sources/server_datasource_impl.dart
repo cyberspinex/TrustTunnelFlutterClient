@@ -99,7 +99,7 @@ class ServerDataSourceImpl implements ServerDataSource {
   /// This method loads server rows first, then loads DNS rows for all servers,
   /// and finally assembles [RawServer] instances.
   @override
-  Future<List<Server>> getAllServers() async {
+  Future<List<Server>> getAllServers() => database.transaction(() async {
     final serversRows = await (database.select(
       database.servers,
     )..orderBy([(row) => OrderingTerm.asc(row.id)])).get();
@@ -146,7 +146,7 @@ class ServerDataSourceImpl implements ServerDataSource {
         );
       },
     ).toList();
-  }
+  });
 
   /// {@macro server_data_source_set_selected_server_id}
   @override
@@ -231,7 +231,7 @@ class ServerDataSourceImpl implements ServerDataSource {
   ///
   /// Throws a generic [Exception] when the server row does not exist.
   @override
-  Future<Server> getServerById({required String id}) => readServer(database, id);
+  Future<Server> getServerById({required String id}) => database.transaction(() => readServer(database, id));
 
   static Future<Server> readServer(db.AppDatabase database, String id) async {
     final parsedId = int.parse(id);
