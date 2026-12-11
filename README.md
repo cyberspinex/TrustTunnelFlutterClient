@@ -1,68 +1,48 @@
-<p align="center">
-  <a href="https://cdn.adguardcdn.com/website/github.com/TrustTunnel/logo_light.svg#gh-light-mode-only">
-    <img src="https://cdn.adguardcdn.com/website/github.com/TrustTunnel/logo_light.svg#gh-light-mode-only" width="300" alt="TrustTunnel" />
-  </a>
-  <a href="https://cdn.adguardcdn.com/website/github.com/TrustTunnel/logo_dark.svg#gh-dark-mode-only">
-    <img src="https://cdn.adguardcdn.com/website/github.com/TrustTunnel/logo_dark.svg#gh-dark-mode-only" width="300" alt="TrustTunnel" />
-  </a>
-</p>
+# TrustTunnel NAVQS
 
-# <p align="center">TrustTunnel Flutter Client</p>
+English · [Русский](README.ru.md)
 
+TrustTunnel NAVQS is an unofficial Android fork of the [TrustTunnel Flutter Client](https://github.com/TrustTunnel/TrustTunnelFlutterClient) for self-hosted TrustTunnel servers.
 
-<p align="center">
-  <a href="https://github.com/TrustTunnel/TrustTunnel">TrustTunnel Server</a>
-  · <a href="https://github.com/TrustTunnel/TrustTunnelClient">Console client</a>
-  · <a href="https://agrd.io/ios_trusttunnel">App Store (iOS)</a>
-  · <a href="https://agrd.io/macos_trusttunnel">App Store (macOS)</a>
-  · <a href="https://agrd.io/android_trusttunnel">Play Store</a>
-</p>
+**[Download Android APK v0.0.0-navqs.31](https://github.com/cyberspinex/TrustTunnelFlutterClient/releases/tag/v0.0.0-navqs.31)**
 
-**TrustTunnel Flutter Client** is a VPN client for Android, iOS, and macOS, built with Flutter.
-It provides a clean and focused graphical interface for connecting to **self-hosted TrustTunnel VPN servers**.
+## What NAVQS adds
 
-The application acts as a thin, user-facing layer on top of the TrustTunnel VPN stack. It does not attempt to hide the underlying architecture or networking model. Instead, it exposes core concepts — servers, endpoints, credentials, and transport protocols — in a clear and predictable form suitable for both beginners and experienced users.
+1. **Dark mode.** Choose the light theme, the dark theme, or the Android system setting.
+2. **App VPN (per-app split tunneling).** Send only selected apps through the VPN, or let selected apps bypass it. App VPN rules are saved locally.
+3. **Quick Settings tile.** Connect to your default TrustTunnel server or disconnect from Android Quick Settings, even when the app is closed.
 
-Whether you are setting up your first self-hosted VPN or operating your own infrastructure, the Flutter client helps you connect, observe, and manage VPN traffic with confidence.
+## Download and install
 
-### Why TrustTunnel Flutter Client
+Download the `.apk` from **Assets** on the release page. The first public preview is for ARM64 Android devices (`arm64-v8a`). See [all releases](https://github.com/cyberspinex/TrustTunnelFlutterClient/releases) for other versions.
 
-- **Cross-platform by design**
-  Built with Flutter, the client provides a consistent experience on Android, iOS, and macOS while integrating directly with system VPN APIs on each platform.
+To use the tile, first configure a default server in NAVQS and grant Android VPN permission when prompted. Then edit the Quick Settings panel and add the TrustTunnel NAVQS tile.
 
-- **Clean separation of concerns**
-  VPN functionality lives in a dedicated Flutter plugin with native bindings, while the application focuses on user experience and configuration. This architecture keeps the codebase understandable and easy to maintain.
+## Upstream documentation
 
-- **Self-hosted by default**
-  No bundled servers, no shared exit nodes, and no third-party VPN providers. You connect only to servers you install and operate yourself.
-
-- **Transparent and controllable**
-  The client exposes key concepts such as endpoints, credentials, protocols, and routing behavior instead of hiding them behind abstractions, giving you full visibility into how your VPN works.
+The sections below describe the original TrustTunnel Flutter Client, including its build instructions and VPN configuration.
 
 ## Table of Contents
-- [TrustTunnel Flutter Client](#trusttunnel-flutter-client)
-    - [Why TrustTunnel Flutter Client](#why-trusttunnel-flutter-client)
-  - [Table of Contents](#table-of-contents)
-  - [Getting Started](#getting-started)
-    - [Prerequisites](#prerequisites)
-    - [Building](#building)
-      - [1. Clone repository](#1-clone-repository)
-      - [2. Use make to initialize project](#2-use-make-to-initialize-project)
-      - [3. Configure GitHub Packages access](#3-configure-github-packages-access)
-      - [4. Android: configure signing](#4-android-configure-signing)
-      - [5. iOS: install pods and configure signing](#5-ios-install-pods-and-configure-signing)
-      - [6. macOS: install pods and configure signing](#6-macos-install-pods-and-configure-signing)
-      - [7. Build or run the application](#7-build-or-run-the-application)
-  - [Usage](#usage)
-    - [Quick Start](#quick-start)
-    - [Server Configuration](#server-configuration)
-    - [Routing Profiles](#routing-profiles)
-    - [Excluded Routes](#excluded-routes)
-    - [Query Logs](#query-logs)
-  - [How TrustTunnel Works](#how-trusttunnel-works)
-    - [Flutter App and VPN Plugin](#flutter-app-and-vpn-plugin)
-    - [Running \& Development](#running--development)
-  - [License](#license)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Building](#building)
+    - [1. Clone repository](#1-clone-repository)
+    - [2. Use make to initialize project](#2-use-make-to-initialize-project)
+    - [3. Configure GitHub Packages access](#3-configure-github-packages-access)
+    - [4. Android: configure signing](#4-android-configure-signing)
+    - [5. iOS: install pods and configure signing](#5-ios-install-pods-and-configure-signing)
+    - [6. macOS: install pods and configure signing](#6-macos-install-pods-and-configure-signing)
+    - [7. Build or run the application](#7-build-or-run-the-application)
+- [Usage](#usage)
+  - [Quick Start](#quick-start)
+  - [Server Configuration](#server-configuration)
+  - [Routing Profiles](#routing-profiles)
+  - [Excluded Routes](#excluded-routes)
+  - [Query Logs](#query-logs)
+- [How TrustTunnel Works](#how-trusttunnel-works)
+  - [Flutter App and VPN Plugin](#flutter-app-and-vpn-plugin)
+  - [Running \& Development](#running--development)
+- [License](#license)
 
 ## Getting Started
 ### Prerequisites
