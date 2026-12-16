@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/widgets/custom_app_bar.dart';
 import 'package:trusttunnel/widgets/scaffold_wrapper.dart';
 
@@ -278,22 +280,33 @@ class _AppVpnScreenState extends State<AppVpnScreen>
   Widget _entry(_Rules rules, List<String> names, String title, String detail) {
     final all = names.every(rules.packages.contains);
     final any = names.any(rules.packages.contains);
+    void toggle() {
+      final updated = {...rules.packages};
+      if (all) {
+        updated.removeAll(names);
+      } else {
+        updated.addAll(names);
+      }
+      _save(packages: updated);
+    }
+
+    if (TvLayout.contains(context)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: TvButton(
+          label: title,
+          detail: detail,
+          checkState: all ? TvCheckState.checked : (any ? TvCheckState.partial : TvCheckState.unchecked),
+          onPressed: _busy ? null : toggle,
+        ),
+      );
+    }
     return CheckboxListTile(
       value: all ? true : (any ? null : false),
       tristate: true,
       title: Text(title),
       subtitle: Text(detail),
-      onChanged: _busy
-          ? null
-          : (_) {
-              final updated = {...rules.packages};
-              if (all) {
-                updated.removeAll(names);
-              } else {
-                updated.addAll(names);
-              }
-              _save(packages: updated);
-            },
+      onChanged: _busy ? null : (_) => toggle(),
     );
   }
 

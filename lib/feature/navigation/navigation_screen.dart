@@ -12,6 +12,8 @@ import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/feature/deep_link/deep_link_scope.dart';
 import 'package:trusttunnel/feature/navigation/widgets/custom_navigation_rail.dart';
 import 'package:trusttunnel/feature/navigation/widgets/navigation_route_observer.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/feature/routing/routing/widgets/routing_screen.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/server_details_popup.dart';
 import 'package:trusttunnel/feature/server/servers/widget/servers_screen.dart';
@@ -90,58 +92,87 @@ class _NavigationScreenState extends State<NavigationScreen> {
     }
   }
 
-  // Keep the existing tabs on TV until the dedicated layout is in place.
-  bool _useBottomNavigation(BuildContext context) => widget.isAndroidTv || context.isMobileBreakpoint;
-
   @override
   Widget build(BuildContext context) => LogsManagerScope(
     child: TrayMenuScope(
       onRouteRequested: _openRouteFromTray,
       child: ColoredBox(
         color: context.colors.background,
-        child: SafeArea(
-          right: false,
-          bottom: false,
-          left: false,
-          child: Scaffold(
-            primary: false,
-            backgroundColor: context.colors.backgroundSystem,
-            body: SafeArea(
-              top: false,
-              child: _useBottomNavigation(context)
-                  ? _getContent()
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ValueListenableBuilder(
-                          valueListenable: _selectedTabNotifier,
-                          builder: (context, index, _) => CustomNavigationRail(
-                            selectedIndex: index,
-                            onUpdatePressed: () => _openRouteFromTray(AppRoutes.appVersion),
-                            onDestinationSelected: _onDestinationSelected,
-                            destinations: NavigationUtils.getNavigationRailDestinations(context),
-                          ),
-                        ),
-                        Expanded(
-                          child: _getContent(),
-                        ),
-                      ],
-                    ),
-            ),
-            bottomNavigationBar: _useBottomNavigation(context)
-                ? ValueListenableBuilder(
+        child: widget.isAndroidTv ? _buildTvLayout() : _buildStandardLayout(context),
+      ),
+    ),
+  );
+
+  Widget _buildStandardLayout(BuildContext context) => SafeArea(
+    right: false,
+    bottom: false,
+    left: false,
+    child: Scaffold(
+      primary: false,
+      backgroundColor: context.colors.backgroundSystem,
+      body: SafeArea(
+        top: false,
+        child: context.isMobileBreakpoint
+            ? _getContent()
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ValueListenableBuilder(
                     valueListenable: _selectedTabNotifier,
-                    builder: (context, index, _) => SafeArea(
-                      child: NavigationBar(
-                        selectedIndex: index,
-                        onDestinationSelected: _onDestinationSelected,
-                        destinations: NavigationUtils.getBottomNavigationDestinations(context),
-                      ),
+                    builder: (context, index, _) => CustomNavigationRail(
+                      selectedIndex: index,
+                      onUpdatePressed: () => _openRouteFromTray(AppRoutes.appVersion),
+                      onDestinationSelected: _onDestinationSelected,
+                      destinations: NavigationUtils.getNavigationRailDestinations(context),
                     ),
-                  )
-                : null,
-          ),
-        ),
+                  ),
+                  Expanded(
+                    child: _getContent(),
+                  ),
+                ],
+              ),
+      ),
+      bottomNavigationBar: context.isMobileBreakpoint
+          ? ValueListenableBuilder(
+              valueListenable: _selectedTabNotifier,
+              builder: (context, index, _) => SafeArea(
+                child: NavigationBar(
+                  selectedIndex: index,
+                  onDestinationSelected: _onDestinationSelected,
+                  destinations: NavigationUtils.getBottomNavigationDestinations(context),
+                ),
+              ),
+            )
+          : null,
+    ),
+  );
+
+  Widget _buildTvLayout() => TvLayout(
+    child: Scaffold(
+      primary: false,
+      body: _getContent(),
+      bottomNavigationBar: ValueListenableBuilder(
+        valueListenable: _selectedTabNotifier,
+        builder: (context, selected, _) {
+          final destinations = [
+            (context.ln.servers, Icons.dns_outlined),
+            (context.ln.routing, Icons.alt_route),
+            (context.ln.settings, Icons.settings_outlined),
+          ];
+          return Row(
+            children: [
+              for (final (index, (label, icon)) in destinations.indexed)
+                Expanded(
+                  child: TvButton(
+                    label: label,
+                    icon: icon,
+                    selected: index == selected,
+                    onPressed: () => _onDestinationSelected(index),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     ),
   );
