@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:adguard_logger/adguard_logger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Router;
+import 'package:flutter/services.dart';
 import 'package:trusttunnel/common/logging/app_logger.dart';
 import 'package:trusttunnel/common/logging/extensions/db_logger_extension.dart';
 import 'package:trusttunnel/common/logging/extensions/global_error_logger_extension.dart';
@@ -13,6 +14,7 @@ import 'package:trusttunnel/feature/app/app.dart';
 import 'package:trusttunnel/feature/vpn/android/tile_profile.dart';
 import 'package:trusttunnel/feature/app/controller/windows_app_window_controller.dart';
 import 'package:trusttunnel/feature/deep_link/deep_link_scope.dart';
+import 'package:trusttunnel/feature/navigation/navigation_screen.dart';
 import 'package:trusttunnel/feature/routing/routing/widgets/scope/routing_scope.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope.dart';
 import 'package:trusttunnel/feature/settings/app_logging/widgets/scope/app_logging_scope.dart';
@@ -41,6 +43,8 @@ Future<void> main() async {
       try {
         final initializationHelper = await const InitializationHelperIo().init();
 
+        final isAndroidTv = await _isAndroidTv();
+
         runApp(
           DependencyScope(
             dependenciesFactory: initializationHelper.dependenciesFactory,
@@ -54,10 +58,10 @@ Future<void> main() async {
                       vpnRepository: initializationHelper.repositoryFactory.vpnRepository,
                       initialState: initializationHelper.initialVpnState,
                       savedVpnProfileServerId: initializationHelper.savedVpnProfileServerId,
-                      child: const AppVersionAndUpdatingScope(
+                      child: AppVersionAndUpdatingScope(
                         child: AutoConnectOnLaunchSettingsScope(
                           child: DeepLinkScope(
-                            child: App(),
+                            child: App(home: NavigationScreen(isAndroidTv: isAndroidTv)),
                           ),
                         ),
                       ),
@@ -81,6 +85,16 @@ Future<void> main() async {
     },
     dispatchError,
   );
+}
+
+Future<bool> _isAndroidTv() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  const channel = MethodChannel('trusttunnel/device_mode');
+  try {
+    return await channel.invokeMethod<bool>('isTelevision') ?? false;
+  } on MissingPluginException {
+    return false;
+  }
 }
 
 void _applyGlobalErrorHandling(void Function(Object error, StackTrace? stackTrace) handleError) {

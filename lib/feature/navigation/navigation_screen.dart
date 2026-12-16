@@ -27,7 +27,9 @@ import 'package:trusttunnel/feature/vpn/widgets/vpn_scope.dart';
 import 'package:trusttunnel/widgets/common/scaffold_messenger_provider.dart';
 
 class NavigationScreen extends StatefulWidget {
-  const NavigationScreen({super.key});
+  const NavigationScreen({super.key, this.isAndroidTv = false});
+
+  final bool isAndroidTv;
 
   @override
   State<NavigationScreen> createState() => _NavigationScreenState();
@@ -88,6 +90,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
     }
   }
 
+  // Keep the existing tabs on TV until the dedicated layout is in place.
+  bool _useBottomNavigation(BuildContext context) => widget.isAndroidTv || context.isMobileBreakpoint;
+
   @override
   Widget build(BuildContext context) => LogsManagerScope(
     child: TrayMenuScope(
@@ -103,7 +108,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
             backgroundColor: context.colors.backgroundSystem,
             body: SafeArea(
               top: false,
-              child: context.isMobileBreakpoint
+              child: _useBottomNavigation(context)
                   ? _getContent()
                   : Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,7 +128,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       ],
                     ),
             ),
-            bottomNavigationBar: context.isMobileBreakpoint
+            bottomNavigationBar: _useBottomNavigation(context)
                 ? ValueListenableBuilder(
                     valueListenable: _selectedTabNotifier,
                     builder: (context, index, _) => SafeArea(
