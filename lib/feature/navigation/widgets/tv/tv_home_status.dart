@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:trusttunnel/common/localization/localization.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
+import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_platform.dart';
 
 enum TvVpnStage { idle, preparing, permission, starting, stopping, unknown }
 
@@ -45,6 +48,34 @@ final class TvHomeStatus {
   final int? revision;
 
   bool get isKnown => state != null && stage != TvVpnStage.unknown && revision != null;
+
+  static Future<TvHomeStatus?> read({bool validateNext = false}) async {
+    try {
+      final result = await AppVpnPlatform.methods
+          .invokeMapMethod<String, Object?>('tvStatus', validateNext ? {'validateNext': true} : null)
+          .timeout(const Duration(seconds: 5));
+      return result == null ? null : TvHomeStatus(result);
+    } on Object {
+      // An unavailable snapshot is never treated as a disconnected VPN.
+      return null;
+    }
+  }
+
+  String? connectionErrorLabel(BuildContext context) => switch (connectionError) {
+    'permissionDenied' => context.ln.tvVpnPermissionDenied,
+    'permissionFailed' => context.ln.tvVpnPermissionFailed,
+    'stopFailed' => context.ln.tvVpnStopError,
+    String() => context.ln.appVpnOperationError,
+    null => null,
+  };
+
+  static String ruleErrorLabel(BuildContext context, String reason) => switch (reason) {
+    'empty' => context.ln.appVpnEmpty,
+    'storage' || 'version' => context.ln.appVpnStorageError,
+    'group' => context.ln.appVpnSharedError,
+    'package' || 'self' => context.ln.appVpnPackageError,
+    _ => context.ln.appVpnOperationError,
+  };
 
   bool get hasPendingRules {
     final running = applied;

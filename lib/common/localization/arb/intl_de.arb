@@ -76,5 +76,12 @@
   "tvServerSetupError": "Verbindungseinstellungen sind nicht verfügbar.",
   "tvProfileFileHint": "Verwenden Sie eine in NAVQS auf Ihrem Tablet gespeicherte Datei.",
   "tvUnknownAppRule": "App-VPN-Regel unbekannt",
-  "tvNextServer": "Nächste Verbindung"
+  "tvNextServer": "Nächste Verbindung",
+  "tvCurrentServer": "Aktueller Server",
+  "tvDefaultServer": "Standardserver",
+  "tvChooseDefault": "Als Standard festlegen",
+  "tvServerStateChanged": "Der VPN-Status hat sich geändert. Prüfen Sie ihn und versuchen Sie es erneut.",
+  "tvStopBeforeDelete": "Trennen Sie diese VPN-Verbindung vor dem Löschen des Servers.",
+  "tvSwitchServer": "Zu {serverName} wechseln",
+  "tvSwitchServerPrompt": "Die VPN-Verbindung zu {serverName} wird unterbrochen."
 }

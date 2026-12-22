@@ -94,6 +94,10 @@ class _ServersScopeState extends State<ServersScope> implements ServersScopeCont
   }) => _controller.selectServer(serverId, onSelected: onSelected, onError: onError);
 
   @override
+  Future<bool> deleteServer({required String serverId, required Future<bool> Function() canDelete}) =>
+      _controller.deleteServer(serverId: serverId, canDelete: canDelete);
+
+  @override
   void addListener(VoidCallback listener) => _controller.addListener(listener);
 
   @override

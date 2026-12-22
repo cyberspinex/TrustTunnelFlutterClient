@@ -7,7 +7,6 @@ import 'package:trusttunnel/common/localization/localization.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_home_status.dart';
-import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
 import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_platform.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope_controller.dart';
 import 'package:trusttunnel/feature/vpn/widgets/vpn_scope_controller.dart';
@@ -72,15 +71,7 @@ class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver
   Future<void> _refresh({bool showProgress = false}) async {
     final request = ++_readId;
     if (showProgress) setState(() => _checking = true);
-    TvHomeStatus? status;
-    try {
-      final result = await AppVpnPlatform.methods
-          .invokeMapMethod<String, Object?>('tvStatus')
-          .timeout(const Duration(seconds: 5));
-      if (result != null) status = TvHomeStatus(result);
-    } on Object {
-      // Unknown is an explicit state. In particular, a failed read is never a disconnected VPN.
-    }
+    final status = await TvHomeStatus.read();
     if (!mounted || request != _readId) return;
     setState(() {
       _checking = false;
@@ -169,7 +160,7 @@ class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver
       case _HomeAction.read:
         _open(0, widget.readProfile);
       case _HomeAction.chooseServer:
-        _open(0, _chooseServer);
+        _open(0, widget.openServers);
       case _HomeAction.chooseApps:
         _open(0, widget.openAppVpn);
       case _HomeAction.connect:
@@ -178,36 +169,17 @@ class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _chooseServer() async {
-    final choices = widget.servers.servers;
-    final selected = await showTvDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(context.ln.tvChooseServer),
-        children: [
-          for (final (index, server) in choices.indexed)
-            TvButton(
-              label: server.serverData.name,
-              autofocus: index == 0,
-              onPressed: () => Navigator.pop(context, server.id),
-            ),
-        ],
-      ),
-    );
-    if (mounted && selected != null && widget.servers.servers.any((server) => server.id == selected)) {
-      widget.servers.selectServer(selected);
-    }
-  }
-
   void _open(int index, Future<void> Function() open) {
     if (_navigating) return;
     _navigating = true;
     _pressed = null;
+    final previousServerId = widget.servers.selectedServer?.id;
     unawaited(
       open().whenComplete(() {
         if (!mounted) return;
         _navigating = false;
-        _focus[index].requestFocus();
+        final selectedInServers = index == 1 && previousServerId != widget.servers.selectedServer?.id;
+        _focus[selectedInServers ? 0 : index].requestFocus();
         unawaited(_refresh());
       }),
     );
@@ -291,15 +263,18 @@ class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver
         VpnState.recovering => (ln.vpnRecovering, Icons.sync),
       },
     };
-    final error = switch (status?.connectionError) {
-      _ when action == _HomeAction.chooseApps && status?.rulesError != null => _ruleError(context, status!.rulesError!),
-      'permissionDenied' => ln.tvVpnPermissionDenied,
-      'permissionFailed' => ln.tvVpnPermissionFailed,
-      'stopFailed' => ln.tvVpnStopError,
-      String() => ln.appVpnOperationError,
+    final error = switch (status?.connectionErrorLabel(context)) {
+      _ when action == _HomeAction.chooseApps && status?.rulesError != null => TvHomeStatus.ruleErrorLabel(
+        context,
+        status!.rulesError!,
+      ),
+      final String message => message,
       _ when _commandFailed => ln.appVpnOperationError,
-      _ when status?.rulesError != null => _ruleError(context, status!.rulesError!),
-      _ when disconnected && status?.serviceError != null => _ruleError(context, status!.serviceError!),
+      _ when status?.rulesError != null => TvHomeStatus.ruleErrorLabel(context, status!.rulesError!),
+      _ when disconnected && status?.serviceError != null => TvHomeStatus.ruleErrorLabel(
+        context,
+        status!.serviceError!,
+      ),
       _ when action == _HomeAction.reloadServers || (action == _HomeAction.chooseServer && selected != null) =>
         ln.tvServerSetupError,
       _ => null,
@@ -401,14 +376,6 @@ class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver
         : ln.appVpnInclude;
     return [ln.tvAppVpn, mode, if (rule.enabled && count != null) '$count'].join(' · ');
   }
-
-  String _ruleError(BuildContext context, String reason) => switch (reason) {
-    'empty' => context.ln.appVpnEmpty,
-    'storage' || 'version' => context.ln.appVpnStorageError,
-    'group' => context.ln.appVpnSharedError,
-    'package' || 'self' => context.ln.appVpnPackageError,
-    _ => context.ln.appVpnOperationError,
-  };
 
   @override
   void dispose() {

@@ -365,5 +365,26 @@
   "tvServerSetupError": "Connection settings are unavailable.",
   "tvProfileFileHint": "Use a file saved in NAVQS on your tablet.",
   "tvUnknownAppRule": "App VPN rule unknown",
-  "tvNextServer": "Next connection"
+  "tvNextServer": "Next connection",
+  "tvCurrentServer": "Current server",
+  "tvDefaultServer": "Default server",
+  "tvChooseDefault": "Set as default",
+  "tvServerStateChanged": "The VPN status changed. Check it and try again.",
+  "tvStopBeforeDelete": "Disconnect this VPN session before deleting the server.",
+  "tvSwitchServer": "Switch to {serverName}",
+  "tvSwitchServerPrompt": "The VPN connection to {serverName} will be interrupted.",
+  "@tvSwitchServer": {
+    "placeholders": {
+      "serverName": {
+        "type": "String"
+      }
+    }
+  },
+  "@tvSwitchServerPrompt": {
+    "placeholders": {
+      "serverName": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -20,6 +20,7 @@ import 'package:trusttunnel/feature/routing/routing/widgets/routing_screen.dart'
 import 'package:trusttunnel/feature/server/server_details/widgets/server_details_popup.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope.dart';
 import 'package:trusttunnel/feature/server/servers/widget/servers_screen.dart';
+import 'package:trusttunnel/feature/server/servers/widget/tv_servers_screen.dart';
 import 'package:trusttunnel/feature/settings/app_version_and_updating/widgets/app_update_notification_listener.dart';
 import 'package:trusttunnel/feature/settings/app_version_and_updating/widgets/app_version_screen.dart';
 import 'package:trusttunnel/feature/settings/app_version_and_updating/widgets/scope/app_version_and_updating_scope.dart';
@@ -44,6 +45,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   bool _openingAppVersion = false;
   final ValueNotifier<int> _selectedTabNotifier = ValueNotifier(0);
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _contentScaffoldKey = GlobalKey<ScaffoldState>();
   late final LoggingNavigatorObserver _loggingNavigatorObserver;
   late final NavigationRouteObserver _routeObserver;
 
@@ -86,7 +88,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
         if (widget.isAndroidTv) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted || _deepLinkData != fetchedDeepLink) return;
-            unawaited(_openTvSection(ServersScreen(deepLinkData: fetchedDeepLink), AppRoutes.servers));
+            unawaited(_openTvServers(context, deepLinkData: fetchedDeepLink));
           });
           return;
         }
@@ -163,7 +165,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     vpn: VpnScope.vpnControllerOf(context, listen: false),
     servers: ServersScope.controllerOf(context, listen: false),
     operationErrors: VpnScope.operationErrorsOf(context),
-    openServers: () => _openTvSection(const ServersScreen(), AppRoutes.servers),
+    openServers: () => _openTvServers(context),
     openAppVpn: () => _openTvSection(const AppVpnScreen(), AppRoutes.appVpn),
     openSettings: () => _openTvSection(const SettingsScreen(), AppRoutes.settings),
     readProfile: () => _readTvProfile(context),
@@ -171,6 +173,17 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   Future<void> _openTvSection(Widget screen, AppRoute route) =>
       _pushOnInnerNavigator<void>(widget: screen, route: route);
+
+  Future<void> _openTvServers(BuildContext context, {ServerData? deepLinkData}) => _openTvSection(
+    TvServersScreen(
+      servers: ServersScope.controllerOf(context, listen: false),
+      vpn: VpnScope.vpnControllerOf(context, listen: false),
+      operationErrors: VpnScope.operationErrorsOf(context),
+      readProfile: () => _readTvProfile(context),
+      deepLinkData: deepLinkData,
+    ),
+    AppRoutes.servers,
+  );
 
   // The Android TV profile importer will use this entry point.
   Future<void> _readTvProfile(BuildContext context) => showTvDialog<void>(
@@ -207,13 +220,18 @@ class _NavigationScreenState extends State<NavigationScreen> {
       return;
     }
 
-    context.showInfoSnackBar(message: context.ln.somethingWentWrongSnackbar);
+    final target = widget.isAndroidTv ? _contentScaffoldKey.currentContext : context;
+    target?.showInfoSnackBar(
+      message: context.ln.somethingWentWrongSnackbar,
+      showCloseIcon: !widget.isAndroidTv,
+    );
   }
 
   Widget _getContent() => ScaffoldMessenger(
     child: AppUpdateNotificationListener(
       allowDismissAction: !widget.isAndroidTv,
       child: Scaffold(
+        key: _contentScaffoldKey,
         backgroundColor: context.colors.backgroundSystem,
         body: NavigatorPopHandler(
           onPopWithResult: (_) => _navigatorKey.currentState!.maybePop(),

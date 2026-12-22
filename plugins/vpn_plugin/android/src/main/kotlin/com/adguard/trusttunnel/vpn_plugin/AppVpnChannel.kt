@@ -70,7 +70,7 @@ internal class AppVpnChannel(
         "enabled" to enabled, "bypass" to bypass, "packages" to packages.sorted(), "revision" to revision
     )
 
-    private fun snapshot(forTv: Boolean = false): Map<String, Any?> {
+    private fun snapshot(forTv: Boolean = false, validateNext: Boolean = false): Map<String, Any?> {
         var storageError: String? = null
         val rules = try { AppVpnStore.read(context) } catch (e: AppVpnException) {
             storageError = e.reason
@@ -87,7 +87,8 @@ internal class AppVpnChannel(
             val connection = vpn.tvStatus
             var validationError: String? = null
             var nextCount: Int? = null
-            if (connection.state == "DISCONNECTED" && connection.stage == "IDLE" && rules != null) {
+            if (connection.state != null && connection.stage == "IDLE" && rules != null &&
+                (connection.state == "DISCONNECTED" || validateNext)) {
                 try {
                     nextCount = AppliedAppVpnRules.resolve(context, rules).installed.size
                 } catch (e: AppVpnException) {
@@ -116,7 +117,7 @@ internal class AppVpnChannel(
                     reply.success(apps)
                 }
                 "status" -> reply.success(snapshot())
-                "tvStatus" -> reply.success(snapshot(forTv = true))
+                "tvStatus" -> reply.success(snapshot(forTv = true, validateNext = call.argument<Boolean>("validateNext") == true))
                 "save" -> {
                     val rules = AppVpnRules(
                         requireNotNull(call.argument<Boolean>("enabled")), requireNotNull(call.argument<Boolean>("bypass")),

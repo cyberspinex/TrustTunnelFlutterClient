@@ -4,6 +4,7 @@ import 'package:trusttunnel/common/assets/asset_icons.dart';
 import 'package:trusttunnel/common/extensions/context_extensions.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
 import 'package:trusttunnel/data/model/server_data.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/scope/server_details_scope.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/scope/server_details_scope_aspect.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/server_details_delete_dialog.dart';
@@ -65,7 +66,7 @@ class _ServerDetailsFullScreenViewState extends State<ServerDetailsFullScreenVie
   Widget build(BuildContext context) => Scaffold(
     appBar: CustomAppBar(
       actions: [
-        if (_editing)
+        if (_editing && !TvLayout.contains(context))
           Padding(
             padding: const EdgeInsets.all(4.0),
             child: CustomIconButton.square(

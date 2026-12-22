@@ -125,6 +125,33 @@ final class ServersController extends BaseStateController<ServersState> with Seq
     completionHandler: _onCompleted,
   );
 
+  /// Serializes removal with default selection and waits for a fresh session check.
+  Future<bool> deleteServer({
+    required String serverId,
+    required Future<bool> Function() canDelete,
+  }) async {
+    var deleted = false;
+    await handle(
+      () async {
+        if (!state.servers.any((server) => server.id == serverId)) return;
+        setState(ServersState.loading(servers: state.servers, pendingSelections: state.pendingSelections));
+
+        final launchTarget = await _autoConnectOnLaunchSettingsRepository.getLastServerId();
+        if (isDisposed || !await canDelete() || isDisposed) return;
+        await _repository.removeServer(serverId: serverId);
+        deleted = true;
+        setState(state.copyWith(servers: state.servers.where((server) => server.id != serverId).toList()));
+
+        if (launchTarget == serverId && await _autoConnectOnLaunchSettingsRepository.getLastServerId() == serverId) {
+          await _autoConnectOnLaunchSettingsRepository.setLastServerId(null);
+        }
+      },
+      errorHandler: _onError,
+      completionHandler: _onCompleted,
+    );
+    return deleted;
+  }
+
   PresentationException _parseException(
     Object? exception,
   ) => ExceptionUtils.toPresentationException(

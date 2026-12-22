@@ -53,6 +53,8 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
 
   bool get isDisconnectedForExit => state.isDisconnectedForExit;
 
+  bool get isChangingSession => state.isChangingSession;
+
   bool _awaitingAndroidSession;
   int _lastAndroidRevision = -1;
   ({String id, String digest})? _tileSession;
@@ -65,7 +67,7 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
 
   @override
   bool shouldNotifyListeners(VpnControllerState previousState, VpnControllerState nextState) =>
-      !previousState.hasSamePublicState(nextState);
+      !previousState.hasSamePublicState(nextState) || previousState.isChangingSession != nextState.isChangingSession;
 
   /// Explicit connections also retry an unchanged configuration.
   void connectToServer(
@@ -77,11 +79,7 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
     () {
       final hasConnectionActivity = _vpnOperationsProcessingInfo.requestId != 0 || _isRunning;
       final shouldSkipAutomaticLaunch = isFromAutomaticLaunch && hasConnectionActivity;
-      final busy =
-          _isRunning ||
-          _vpnOperationsProcessingInfo.pendingUserCommand != null ||
-          _vpnOperationsProcessingInfo.stopRequired ||
-          _vpnOperationsProcessingInfo.stopSubmitted;
+      final busy = _isRunning || isChangingSession;
       if (state.isExitProcessing || shouldSkipAutomaticLaunch || (onlyIfIdle && busy)) {
         return;
       }
@@ -108,19 +106,33 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
     completionHandler: _savePendingServerSelection,
   );
 
-  void disconnect() => handle(
-    () {
-      if (_vpnOperationsProcessingInfo.exitMode == VpnExitMode.installation) {
+  void disconnect() => handle(_requestDisconnect, errorHandler: _onHandlerError);
+
+  Future<bool> disconnectFromServer(String serverId, {bool retryFailedStop = false}) async {
+    var accepted = false;
+    await handle(() {
+      final retry =
+          retryFailedStop &&
+          _vpnOperationsProcessingInfo.stopSubmitted &&
+          _vpnOperationsProcessingInfo.pendingUserCommand == null &&
+          _vpnOperationsProcessingInfo.nativeOperation == null;
+      if (state.isExitProcessing || !_isRunning || state.activeServerId != serverId || (isChangingSession && !retry)) {
         return;
       }
-      _cancelPendingUserCommand();
+      _requestDisconnect();
+      accepted = true;
+    }, errorHandler: _onHandlerError);
+    return accepted;
+  }
 
-      // Preserve an explicit stop even if another connection is requested next.
-      _updateVpnOperationsProcessingInfo(_vpnOperationsProcessingInfo.copyWith(stopRequired: true));
-      _handlePendingWork();
-    },
-    errorHandler: _onHandlerError,
-  );
+  void _requestDisconnect() {
+    if (_vpnOperationsProcessingInfo.exitMode == VpnExitMode.installation) return;
+    _cancelPendingUserCommand();
+
+    // Preserve an explicit stop even if another connection is requested next.
+    _updateVpnOperationsProcessingInfo(_vpnOperationsProcessingInfo.copyWith(stopRequired: true));
+    _handlePendingWork();
+  }
 
   /// Installation mode locks commands and leaves VPN shutdown to the installer.
   void stopForExit({

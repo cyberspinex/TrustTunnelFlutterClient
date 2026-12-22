@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trusttunnel/common/error/model/presentation_exception.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
+import 'package:trusttunnel/common/theme/app_theme.dart';
 import 'package:trusttunnel/data/model/server.dart';
 import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
@@ -10,6 +11,7 @@ import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_home_screen.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope_controller.dart';
+import 'package:trusttunnel/feature/server/servers/widget/tv_servers_screen.dart';
 import 'package:trusttunnel/feature/vpn/widgets/vpn_scope_controller.dart';
 
 void main() {
@@ -120,7 +122,7 @@ void main() {
   testWidgets('a clean installation calls the file entry point, while server selection never starts VPN', (
     tester,
   ) async {
-    final home = _Home(tester);
+    final home = _Home(tester, realServers: true);
     home.servers.items = [];
     await home.show();
     expect(find.widgetWithText(TvButton, 'Read from file'), findsOneWidget);
@@ -138,12 +140,154 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.tap(find.widgetWithText(TvButton, 'Server A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TvButton, 'Set as default'));
     await tester.pumpAndSettle();
     expect(home.servers.selectedServer?.id, 'a');
     expect(home.vpn.starts, isEmpty);
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     expect(home.vpn.starts, ['a']);
+    await home.close();
+  });
+
+  testWidgets('choosing B from the server list keeps A connected and focuses the home action', (tester) async {
+    final home = _Home(tester, realServers: true)..connected();
+    await home.show();
+    await home.card('Server B');
+    expect(find.textContaining('Current server · Server A'), findsOneWidget);
+    expect(find.textContaining('Next connection · Server A'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TvButton, 'Set as default'));
+    await tester.pumpAndSettle();
+    expect(home.servers.selectedServer?.id, 'b');
+    expect(home.vpn.starts, isEmpty);
+    expect(home.vpn.stops, 0);
+    expect(find.text('Server A'), findsOneWidget);
+    expect(find.text('Next connection · Server B'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    expect(home.vpn.stops, 1);
+    await home.close();
+  });
+
+  testWidgets('confirmed switching waits for a successful stop and preserves the explicit default', (tester) async {
+    final home = _Home(tester, realServers: true)..connected();
+    await home.show();
+    await home.card('Server B');
+    await tester.tap(find.widgetWithText(TvButton, 'Switch to Server B'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cancel')).autofocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(home.vpn.guardedStops, isEmpty);
+    await tester.tap(find.widgetWithText(TvButton, 'Switch to Server B'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TvButton, 'Switch to Server B'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(home.vpn.guardedStops, ['a']);
+    expect(home.vpn.starts, isEmpty);
+    await home.update({'stage': 'STOPPING', 'connectionRevision': 2}, settle: false);
+    expect(home.vpn.starts, isEmpty);
+    home.vpn.setStateForTest(VpnState.disconnected);
+    await home.update({'stage': 'IDLE', 'state': 'DISCONNECTED', 'connectionRevision': 3});
+    expect(home.vpn.starts, ['b']);
+    expect(home.servers.selectedServer?.id, 'a');
+    await home.close();
+  });
+
+  testWidgets('the list exposes the file entry and copying a server leaves the tunnel and default alone', (
+    tester,
+  ) async {
+    final home = _Home(tester, realServers: true)..connected();
+    await home.show();
+    await tester.tap(find.widgetWithText(TvButton, 'Servers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TvButton, 'Read from file'));
+    await tester.pumpAndSettle();
+    expect(home.sections, ['file']);
+    await tester.tap(find.widgetWithText(TvButton, 'Server A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TvButton, 'Duplicate'));
+    await tester.pumpAndSettle();
+    expect(home.servers.duplicated, ['a']);
+    expect(home.servers.selectedServer?.id, 'a');
+    expect(home.vpn.guardedStops, isEmpty);
+    expect(home.vpn.starts, isEmpty);
+    expect(find.text('Server duplicated'), findsOneWidget);
+    await home.close();
+  });
+
+  testWidgets('a failed switch stop never submits B and still shows the active server', (tester) async {
+    final home = _Home(tester, realServers: true)..connected();
+    await home.show();
+    await home.card('Server B');
+    await tester.tap(find.widgetWithText(TvButton, 'Switch to Server B'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TvButton, 'Switch to Server B'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await home.update({'connectionError': 'stopFailed', 'connectionRevision': 3});
+    expect(home.vpn.guardedStops, ['a']);
+    expect(home.vpn.starts, isEmpty);
+    expect(find.textContaining('Current server · Server A'), findsOneWidget);
+    expect(find.text('Could not stop the VPN. The session may still be active.'), findsWidgets);
+    await home.close();
+  });
+
+  testWidgets('deletion requires an inactive server even if it becomes active during confirmation', (tester) async {
+    final home = _Home(tester, realServers: true)..connected();
+    await home.show();
+    await home.card('Server A');
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Delete')).onPressed, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TvButton, 'Server B'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TvButton, 'Delete'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Cancel')).autofocus, isTrue);
+    home.vpn.activeServerId = 'b';
+    await home.update({'connectionRevision': 2}, settle: false);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(TvButton, 'Delete')));
+    await tester.pumpAndSettle();
+    expect(home.servers.deleted, isEmpty);
+    expect(home.vpn.guardedStops, isEmpty);
+    expect(find.textContaining('Current server · Server B'), findsOneWidget);
+    await home.close();
+  });
+
+  testWidgets('an unknown active server disables deleting profiles, and a stopped server can be deleted', (
+    tester,
+  ) async {
+    final home = _Home(tester, realServers: true)..connected(id: null);
+    await home.show();
+    await home.card('Server A');
+    expect(find.textContaining('Current server · Unknown server'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Delete')).onPressed, isNull);
+    home.vpn.setStateForTest(VpnState.disconnected);
+    await home.update({'stage': 'IDLE', 'state': 'DISCONNECTED', 'connectionRevision': 2});
+    await tester.tap(find.widgetWithText(TvButton, 'Delete'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(TvButton, 'Delete')));
+    await tester.pumpAndSettle();
+    expect(home.servers.deleted, ['a']);
+    expect(home.servers.selectedServer, isNull);
+    expect(find.widgetWithText(TvButton, 'Server B'), findsOneWidget);
     await home.close();
   });
 
@@ -182,9 +326,10 @@ Map<String, Object?> _rules(List<String> packages) => {
 };
 
 class _Home {
-  _Home(this.tester);
+  _Home(this.tester, {this.realServers = false});
 
   final WidgetTester tester;
+  final bool realServers;
   final vpn = _Vpn();
   final servers = _Servers();
   final errors = ChangeNotifier();
@@ -198,6 +343,12 @@ class _Home {
     'nextCount': 0,
   };
   static const _events = 'trusttunnel/app_vpn_changes';
+
+  void connected({String? id = 'a'}) {
+    vpn.state = VpnState.connected;
+    vpn.activeServerId = id;
+    status.addAll({'state': 'CONNECTED', 'applied': _rules([]), 'effective': []});
+  }
 
   Future<void> show({Size size = const Size(960, 540), double textScale = 1}) async {
     tester.view.physicalSize = size;
@@ -213,6 +364,7 @@ class _Home {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: nav,
+        theme: realServers ? AppTheme(Brightness.light).data : null,
         locale: const Locale('en'),
         localizationsDelegates: Localization.localizationDelegates,
         supportedLocales: Localization.supportedLocales,
@@ -225,7 +377,7 @@ class _Home {
             vpn: vpn,
             servers: servers,
             operationErrors: errors,
-            openServers: () => _open('servers'),
+            openServers: realServers ? _openRealServers : () => _open('servers'),
             openAppVpn: () => _open('appVpn'),
             openSettings: () => _open('settings'),
             readProfile: () async => sections.add('file'),
@@ -243,14 +395,40 @@ class _Home {
     );
   }
 
-  Future<void> update(Map<String, Object?> values) async {
+  Future<void> _openRealServers() async {
+    await nav.currentState!.push<void>(
+      MaterialPageRoute(
+        builder: (_) => TvLayout(
+          child: TvServersScreen(
+            servers: servers,
+            vpn: vpn,
+            operationErrors: errors,
+            readProfile: () async => sections.add('file'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> card(String label) async {
+    await tester.tap(find.widgetWithText(TvButton, 'Servers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TvButton, label));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> update(Map<String, Object?> values, {bool settle = true}) async {
     status.addAll(values);
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       _events,
       const StandardMethodCodec().encodeSuccessEnvelope('status'),
       null,
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
   }
 
   Future<void> close() => tester.pumpWidget(const SizedBox());
@@ -258,6 +436,7 @@ class _Home {
 
 class _Vpn extends ChangeNotifier implements VpnScopeController {
   final starts = <String>[];
+  final guardedStops = <String>[];
   int stops = 0;
   @override
   String? activeServerId;
@@ -265,6 +444,8 @@ class _Vpn extends ChangeNotifier implements VpnScopeController {
   VpnState state = VpnState.disconnected;
   @override
   bool get isExitProcessing => false;
+  @override
+  bool get isChangingSession => false;
   @override
   Listenable get configurationChanges => this;
   @override
@@ -285,10 +466,25 @@ class _Vpn extends ChangeNotifier implements VpnScopeController {
   @override
   void disconnect() => stops++;
   @override
+  Future<bool> disconnectFromServer(String serverId, {bool retryFailedStop = false}) async {
+    if (activeServerId != serverId) return false;
+    guardedStops.add(serverId);
+    return true;
+  }
+
+  void setStateForTest(VpnState value) {
+    state = value;
+    if (value == VpnState.disconnected) activeServerId = null;
+    notifyListeners();
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Servers extends ChangeNotifier implements ServersScopeController {
+  final deleted = <String>[];
+  final duplicated = <String>[];
   List<Server> items = [
     Server(
       id: 'a',
@@ -308,6 +504,32 @@ class _Servers extends ChangeNotifier implements ServersScopeController {
   @override
   bool get loading => false;
   @override
+  VoidCallback get fetchServers => () {};
+  @override
+  void Function({
+    required String serverId,
+    required String Function(String, int) numberedName,
+    ValueChanged<Server>? onDuplicated,
+    VoidCallback? onError,
+  })
+  get duplicateServer =>
+      ({
+        required serverId,
+        required numberedName,
+        onDuplicated,
+        onError,
+      }) {
+        duplicated.add(serverId);
+        final source = items.firstWhere((server) => server.id == serverId);
+        final copy = source.copyWith(
+          id: 'copy',
+          serverData: source.serverData.copyWith(name: numberedName(source.serverData.name, 0), selected: false),
+        );
+        items = [...items, copy];
+        notifyListeners();
+        onDuplicated?.call(copy);
+      };
+  @override
   void selectServer(String? serverId, {VoidCallback? onSelected, VoidCallback? onError}) {
     items = [
       for (final server in items)
@@ -315,6 +537,15 @@ class _Servers extends ChangeNotifier implements ServersScopeController {
     ];
     notifyListeners();
     onSelected?.call();
+  }
+
+  @override
+  Future<bool> deleteServer({required String serverId, required Future<bool> Function() canDelete}) async {
+    if (!await canDelete()) return false;
+    deleted.add(serverId);
+    items = items.where((server) => server.id != serverId).toList();
+    notifyListeners();
+    return true;
   }
 
   @override

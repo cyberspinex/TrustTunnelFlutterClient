@@ -26,4 +26,6 @@ abstract class ServersScopeController implements Listenable {
     VoidCallback? onSelected,
     VoidCallback? onError,
   });
+
+  Future<bool> deleteServer({required String serverId, required Future<bool> Function() canDelete});
 }

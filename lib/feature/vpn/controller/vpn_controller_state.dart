@@ -39,6 +39,13 @@ final class VpnControllerState {
   /// Server ID for the current session or submitted start, if known.
   String? get activeServerId => appStartedServerId ?? restoredServerId;
 
+  bool get isChangingSession =>
+      vpnState == VpnState.connecting ||
+      vpnOperationsProcessingInfo.pendingUserCommand != null ||
+      vpnOperationsProcessingInfo.startSubmitted ||
+      vpnOperationsProcessingInfo.stopRequired ||
+      vpnOperationsProcessingInfo.stopSubmitted;
+
   /// A native operation reply alone does not confirm native disconnection.
   bool get isDisconnectedForExit {
     final isDisconnectionConfirmed = !isRunning && !vpnOperationsProcessingInfo.stopSubmitted;

@@ -192,5 +192,12 @@
   "tvServerSetupError": "Bağlantı ayarları kullanılamıyor.",
   "tvProfileFileHint": "Tabletinizde NAVQS ile kaydettiğiniz bir dosyayı kullanın.",
   "tvUnknownAppRule": "Uygulama VPN kuralı bilinmiyor",
-  "tvNextServer": "Sonraki bağlantı"
+  "tvNextServer": "Sonraki bağlantı",
+  "tvCurrentServer": "Geçerli sunucu",
+  "tvDefaultServer": "Varsayılan sunucu",
+  "tvChooseDefault": "Varsayılan olarak ayarla",
+  "tvServerStateChanged": "VPN durumu değişti. Durumu kontrol edip yeniden deneyin.",
+  "tvStopBeforeDelete": "Sunucuyu silmeden önce bu VPN oturumunun bağlantısını kesin.",
+  "tvSwitchServer": "{serverName} sunucusuna geç",
+  "tvSwitchServerPrompt": "{serverName} sunucusuna olan VPN bağlantısı kesilecek."
 }

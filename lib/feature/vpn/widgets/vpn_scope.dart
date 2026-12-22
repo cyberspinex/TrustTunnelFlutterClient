@@ -256,6 +256,9 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
   bool get isExitProcessing => _controller.state.isExitProcessing;
 
   @override
+  bool get isChangingSession => _controller.isChangingSession;
+
+  @override
   Listenable get configurationChanges => _configurationSources!;
 
   @override
@@ -400,6 +403,10 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
 
   @override
   void disconnect() => _controller.disconnect();
+
+  @override
+  Future<bool> disconnectFromServer(String serverId, {bool retryFailedStop = false}) =>
+      _controller.disconnectFromServer(serverId, retryFailedStop: retryFailedStop);
 
   @override
   void onAppExiting() => _controller.onAppExiting();

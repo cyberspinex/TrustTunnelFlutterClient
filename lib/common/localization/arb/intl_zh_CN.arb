@@ -76,5 +76,12 @@
   "tvServerSetupError": "连接设置不可用。",
   "tvProfileFileHint": "请使用在平板电脑上的 NAVQS 中保存的文件。",
   "tvUnknownAppRule": "分应用 VPN 规则未知",
-  "tvNextServer": "下次连接"
+  "tvNextServer": "下次连接",
+  "tvCurrentServer": "当前服务器",
+  "tvDefaultServer": "默认服务器",
+  "tvChooseDefault": "设为默认服务器",
+  "tvServerStateChanged": "VPN 状态已更改。请检查后重试。",
+  "tvStopBeforeDelete": "删除服务器前，请先断开此 VPN 会话。",
+  "tvSwitchServer": "切换到 {serverName}",
+  "tvSwitchServerPrompt": "与 {serverName} 的 VPN 连接将中断。"
 }

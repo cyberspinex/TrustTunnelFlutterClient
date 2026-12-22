@@ -13,6 +13,7 @@ abstract interface class VpnScopeController implements Listenable {
 
   /// A confirmed exit blocks new starts until exit is cancelled on failure or timeout.
   bool get isExitProcessing;
+  bool get isChangingSession;
 
   Listenable get configurationChanges;
   bool get isConfigurationLoading;
@@ -34,6 +35,9 @@ abstract interface class VpnScopeController implements Listenable {
   ///
   /// Native state confirms disconnection; this synchronous call only submits the intention.
   void disconnect();
+
+  /// Stops only the session whose server the user saw when confirming the action.
+  Future<bool> disconnectFromServer(String serverId, {bool retryFailedStop = false});
 
   /// Installation mode reports the connected server for restoration and lets the installer stop VPN.
   void stopForExit({

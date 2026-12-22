@@ -108,5 +108,12 @@
   "tvServerSetupError": "Настройки подключения недоступны.",
   "tvProfileFileHint": "Используйте файл, сохранённый в NAVQS на планшете.",
   "tvUnknownAppRule": "Правило App VPN неизвестно",
-  "tvNextServer": "Следующее подключение"
+  "tvNextServer": "Следующее подключение",
+  "tvCurrentServer": "Текущий сервер",
+  "tvDefaultServer": "Сервер по умолчанию",
+  "tvChooseDefault": "Выбрать по умолчанию",
+  "tvServerStateChanged": "Состояние VPN изменилось. Проверьте его и повторите действие.",
+  "tvStopBeforeDelete": "Отключите эту сессию VPN перед удалением сервера.",
+  "tvSwitchServer": "Переключиться на {serverName}",
+  "tvSwitchServerPrompt": "Подключение VPN к серверу {serverName} будет прервано."
 }
