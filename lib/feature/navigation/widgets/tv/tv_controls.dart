@@ -17,6 +17,7 @@ class TvButton extends StatelessWidget {
     this.selected = false,
     this.checkState,
     this.primary = false,
+    this.highlighted = false,
     this.focusNode,
     this.autofocus = false,
   });
@@ -28,6 +29,7 @@ class TvButton extends StatelessWidget {
   final bool selected;
   final TvCheckState? checkState;
   final bool primary;
+  final bool highlighted;
   final FocusNode? focusNode;
   final bool autofocus;
 
@@ -69,7 +71,7 @@ class TvButton extends StatelessWidget {
         ),
         side: WidgetStateProperty.resolveWith(
           (states) => BorderSide(
-            color: states.contains(WidgetState.focused) ? focus : Colors.transparent,
+            color: highlighted || states.contains(WidgetState.focused) ? focus : Colors.transparent,
             width: _focusWidth,
           ),
         ),
@@ -162,9 +164,10 @@ class TvStatus extends StatelessWidget {
 
 /// The prominent connection name. The server list retains the complete name.
 class TvConnectionTitle extends StatelessWidget {
-  const TvConnectionTitle(this.name, {super.key});
+  const TvConnectionTitle(this.name, {super.key, this.maxLines = 2});
 
   final String name;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -173,7 +176,7 @@ class TvConnectionTitle extends StatelessWidget {
       final preferredSize = TvLayout.isCompact(context) ? 36.0 : 44.0;
       final baseStyle = DefaultTextStyle.of(context).style.merge(theme.textTheme.displaySmall);
       final painter = TextPainter(
-        maxLines: 2,
+        maxLines: maxLines,
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
         locale: Localizations.maybeLocaleOf(context),
@@ -201,7 +204,7 @@ class TvConnectionTitle extends StatelessWidget {
         semanticsLabel: name,
         textAlign: TextAlign.center,
         style: style,
-        maxLines: 2,
+        maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
       );
     },

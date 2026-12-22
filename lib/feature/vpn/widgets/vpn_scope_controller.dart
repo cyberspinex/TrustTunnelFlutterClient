@@ -14,12 +14,17 @@ abstract interface class VpnScopeController implements Listenable {
   /// A confirmed exit blocks new starts until exit is cancelled on failure or timeout.
   bool get isExitProcessing;
 
+  Listenable get configurationChanges;
+  bool get isConfigurationLoading;
+  bool canStartUsing(String serverId);
+
   /// Attempts a connection regardless of whether the saved configuration changed.
   /// Launch requests yield to manual commands received before or during loading.
   void connectToServer(
     String serverId, {
     bool isFromAutomaticLaunch = false,
     bool fallIntoRecovery = false,
+    bool onlyIfIdle = false,
   });
 
   /// Saves selection and the launch target before attempting the connection.

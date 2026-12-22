@@ -256,6 +256,18 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
   bool get isExitProcessing => _controller.state.isExitProcessing;
 
   @override
+  Listenable get configurationChanges => _configurationSources!;
+
+  @override
+  bool get isConfigurationLoading => _configurationSources!.loading;
+
+  @override
+  bool canStartUsing(String serverId) {
+    final sources = _configurationSources!;
+    return !sources.loading && !sources.hasErrors && sources.configurationFor(serverId) != null;
+  }
+
+  @override
   bool get shouldShowExitDialog => _controller.shouldShowExitDialog;
 
   @override
@@ -375,10 +387,12 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
     String serverId, {
     bool isFromAutomaticLaunch = false,
     bool fallIntoRecovery = false,
+    bool onlyIfIdle = false,
   }) => _controller.connectToServer(
     serverId,
     isFromAutomaticLaunch: isFromAutomaticLaunch,
     fallIntoRecovery: fallIntoRecovery,
+    onlyIfIdle: onlyIfIdle,
   );
 
   @override

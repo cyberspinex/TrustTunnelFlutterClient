@@ -9,6 +9,7 @@ import android.os.Build
 import com.adguard.trusttunnel.AppVpnException
 import com.adguard.trusttunnel.AppVpnRules
 import com.adguard.trusttunnel.AppVpnStore
+import com.adguard.trusttunnel.AppliedAppVpnRules
 import com.adguard.trusttunnel.VpnService
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -69,7 +70,7 @@ internal class AppVpnChannel(
         "enabled" to enabled, "bypass" to bypass, "packages" to packages.sorted(), "revision" to revision
     )
 
-    private fun snapshot(): Map<String, Any?> {
+    private fun snapshot(forTv: Boolean = false): Map<String, Any?> {
         var storageError: String? = null
         val rules = try { AppVpnStore.read(context) } catch (e: AppVpnException) {
             storageError = e.reason
@@ -77,11 +78,30 @@ internal class AppVpnChannel(
         }
         val status = VpnService.appVpnStatus
         val applied = status.applied
-        return mapOf(
+        val result = mutableMapOf<String, Any?>(
             "rules" to rules?.toMap(), "storageError" to storageError, "applied" to applied?.rules?.toMap(),
             "effective" to applied?.installed?.keys?.sorted(), "error" to status.error,
             "state" to vpn.getCurrentState().name
         )
+        if (forTv) {
+            val connection = vpn.tvStatus
+            var validationError: String? = null
+            var nextCount: Int? = null
+            if (connection.state == "DISCONNECTED" && connection.stage == "IDLE" && rules != null) {
+                try {
+                    nextCount = AppliedAppVpnRules.resolve(context, rules).installed.size
+                } catch (e: AppVpnException) {
+                    validationError = e.reason
+                }
+            }
+            result["state"] = connection.state
+            result["stage"] = connection.stage
+            result["connectionRevision"] = connection.revision
+            result["connectionError"] = connection.error
+            result["validationError"] = validationError
+            result["nextCount"] = nextCount
+        }
+        return result
     }
 
     private fun handle(call: MethodCall, reply: MethodChannel.Result) {
@@ -96,6 +116,7 @@ internal class AppVpnChannel(
                     reply.success(apps)
                 }
                 "status" -> reply.success(snapshot())
+                "tvStatus" -> reply.success(snapshot(forTv = true))
                 "save" -> {
                     val rules = AppVpnRules(
                         requireNotNull(call.argument<Boolean>("enabled")), requireNotNull(call.argument<Boolean>("bypass")),

@@ -72,11 +72,17 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
     String serverId, {
     bool isFromAutomaticLaunch = false,
     bool fallIntoRecovery = false,
+    bool onlyIfIdle = false,
   }) => handle(
     () {
       final hasConnectionActivity = _vpnOperationsProcessingInfo.requestId != 0 || _isRunning;
       final shouldSkipAutomaticLaunch = isFromAutomaticLaunch && hasConnectionActivity;
-      if (state.isExitProcessing || shouldSkipAutomaticLaunch) {
+      final busy =
+          _isRunning ||
+          _vpnOperationsProcessingInfo.pendingUserCommand != null ||
+          _vpnOperationsProcessingInfo.stopRequired ||
+          _vpnOperationsProcessingInfo.stopSubmitted;
+      if (state.isExitProcessing || shouldSkipAutomaticLaunch || (onlyIfIdle && busy)) {
         return;
       }
 
@@ -209,7 +215,9 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
       _tileSession = tileSession;
       await _handleNativeStateUpdate(nativeState, tileChanged: tileChanged);
       final pending = _vpnOperationsProcessingInfo.pendingUserCommand;
-      if (androidRevision != null && _isRunning && pending?.isFromAutomaticLaunch == true &&
+      if (androidRevision != null &&
+          _isRunning &&
+          pending?.isFromAutomaticLaunch == true &&
           pending?.stage == VpnConnectionStage.preparing) {
         // Auto-connect may have queued while waiting for the snapshot or for settings.
         _updateVpnOperationsProcessingInfo(

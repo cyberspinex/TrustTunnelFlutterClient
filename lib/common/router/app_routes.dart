@@ -1,6 +1,8 @@
 import 'package:trusttunnel/common/router/app_route.dart';
 
 abstract final class AppRoutes {
+  static const AppRoute tvHome = AppRoute('TvHomeScreen');
+  static const AppRoute appVpn = AppRoute('AppVpnScreen');
   static const AppRoute serverDetails = AppRoute('ServerDetailsPopUp');
   static const AppRoute servers = AppRoute('ServersScreen');
   static const AppRoute routing = AppRoute('RoutingScreen');

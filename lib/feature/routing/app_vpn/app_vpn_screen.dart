@@ -7,6 +7,7 @@ import 'package:trusttunnel/common/localization/localization.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_text_input.dart';
+import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_platform.dart';
 import 'package:trusttunnel/widgets/custom_app_bar.dart';
 import 'package:trusttunnel/widgets/scaffold_wrapper.dart';
 
@@ -47,8 +48,7 @@ class _App {
 }
 
 class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver {
-  static const _methods = MethodChannel('trusttunnel/app_vpn');
-  static const _changes = EventChannel('trusttunnel/app_vpn_changes');
+  static const _methods = AppVpnPlatform.methods;
   late final StreamSubscription<dynamic> _events;
   Timer? _packageRefresh;
   int _statusRequest = 0;
@@ -69,7 +69,7 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _events = _changes.receiveBroadcastStream().listen((event) {
+    _events = AppVpnPlatform.changes.listen((event) {
       if (event == 'packages') {
         _packageRefresh?.cancel();
         _packageRefresh = Timer(

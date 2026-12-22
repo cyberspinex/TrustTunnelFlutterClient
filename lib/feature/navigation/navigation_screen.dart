@@ -12,10 +12,13 @@ import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/feature/deep_link/deep_link_scope.dart';
 import 'package:trusttunnel/feature/navigation/widgets/custom_navigation_rail.dart';
 import 'package:trusttunnel/feature/navigation/widgets/navigation_route_observer.dart';
-import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_home_screen.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
+import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_screen.dart';
 import 'package:trusttunnel/feature/routing/routing/widgets/routing_screen.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/server_details_popup.dart';
+import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope.dart';
 import 'package:trusttunnel/feature/server/servers/widget/servers_screen.dart';
 import 'package:trusttunnel/feature/settings/app_version_and_updating/widgets/app_update_notification_listener.dart';
 import 'package:trusttunnel/feature/settings/app_version_and_updating/widgets/app_version_screen.dart';
@@ -40,7 +43,6 @@ class NavigationScreen extends StatefulWidget {
 class _NavigationScreenState extends State<NavigationScreen> {
   bool _openingAppVersion = false;
   final ValueNotifier<int> _selectedTabNotifier = ValueNotifier(0);
-  final ValueNotifier<bool> _tvSubroute = ValueNotifier(false);
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final LoggingNavigatorObserver _loggingNavigatorObserver;
   late final NavigationRouteObserver _routeObserver;
@@ -81,6 +83,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
     if (_deepLinkData != fetchedDeepLink) {
       _deepLinkData = fetchedDeepLink;
       if (_deepLinkData != null) {
+        if (widget.isAndroidTv) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _deepLinkData != fetchedDeepLink) return;
+            unawaited(_openTvSection(ServersScreen(deepLinkData: fetchedDeepLink), AppRoutes.servers));
+          });
+          return;
+        }
         _navigatorKey.currentState?.popUntil((f) => f.isFirst);
         unawaited(
           _setTabRoute(
@@ -148,40 +157,34 @@ class _NavigationScreenState extends State<NavigationScreen> {
     ),
   );
 
-  Widget _buildTvLayout() => TvLayout(
-    child: Scaffold(
-      primary: false,
-      body: _getContent(),
-      bottomNavigationBar: ValueListenableBuilder(
-        valueListenable: _tvSubroute,
-        builder: (_, subroute, navigationBar) => Offstage(
-          offstage: subroute,
-          child: ExcludeFocus(excluding: subroute, child: navigationBar!),
+  Widget _buildTvLayout() => TvLayout(child: _getContent());
+
+  Widget _buildTvHome(BuildContext context) => TvHomeScreen(
+    vpn: VpnScope.vpnControllerOf(context, listen: false),
+    servers: ServersScope.controllerOf(context, listen: false),
+    operationErrors: VpnScope.operationErrorsOf(context),
+    openServers: () => _openTvSection(const ServersScreen(), AppRoutes.servers),
+    openAppVpn: () => _openTvSection(const AppVpnScreen(), AppRoutes.appVpn),
+    openSettings: () => _openTvSection(const SettingsScreen(), AppRoutes.settings),
+    readProfile: () => _readTvProfile(context),
+  );
+
+  Future<void> _openTvSection(Widget screen, AppRoute route) =>
+      _pushOnInnerNavigator<void>(widget: screen, route: route);
+
+  // The Android TV profile importer will use this entry point.
+  Future<void> _readTvProfile(BuildContext context) => showTvDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(context.ln.tvReadProfile),
+      content: Text(context.ln.tvReadProfilePending),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).okButtonLabel),
         ),
-        child: ValueListenableBuilder(
-          valueListenable: _selectedTabNotifier,
-          builder: (context, selected, _) {
-            final destinations = [
-              (context.ln.servers, Icons.dns_outlined),
-              (context.ln.routing, Icons.alt_route),
-              (context.ln.settings, Icons.settings_outlined),
-            ];
-            return Row(
-              children: [
-                for (final (index, (label, icon)) in destinations.indexed)
-                  Expanded(
-                    child: TvButton(
-                      label: label,
-                      icon: icon,
-                      selected: index == selected,
-                      onPressed: () => _onDestinationSelected(index),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+      ],
     ),
   );
 
@@ -200,7 +203,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   };
 
   void _onVpnOperationError() {
-    if (!mounted) {
+    if (!mounted || (widget.isAndroidTv && _routeObserver.currentName == AppRoutes.tvHome.settings.name)) {
       return;
     }
 
@@ -214,33 +217,27 @@ class _NavigationScreenState extends State<NavigationScreen> {
         backgroundColor: context.colors.backgroundSystem,
         body: NavigatorPopHandler(
           onPopWithResult: (_) => _navigatorKey.currentState!.maybePop(),
-          child: NotificationListener<NavigationNotification>(
-            onNotification: (notification) {
-              if (widget.isAndroidTv) _tvSubroute.value = notification.canHandlePop;
-              return false;
-            },
-            child: Navigator(
-              key: _navigatorKey,
-              routeDirectionalTraversalEdgeBehavior: widget.isAndroidTv
-                  ? TraversalEdgeBehavior.parentScope
-                  : TraversalEdgeBehavior.stop,
-              observers: [
-                _loggingNavigatorObserver,
-                _routeObserver,
-              ],
-              onGenerateInitialRoutes: (_, _) => [
-                PageRouteBuilder(
-                  settings: AppRoutes.servers.settings,
-                  pageBuilder: (
-                    context,
-                    animation,
-                    secondaryAnimation,
-                  ) => const ServersScreen(),
-                  transitionDuration: Duration.zero,
-                  reverseTransitionDuration: Duration.zero,
-                ),
-              ],
-            ),
+          child: Navigator(
+            key: _navigatorKey,
+            routeDirectionalTraversalEdgeBehavior: widget.isAndroidTv
+                ? TraversalEdgeBehavior.parentScope
+                : TraversalEdgeBehavior.stop,
+            observers: [
+              _loggingNavigatorObserver,
+              _routeObserver,
+            ],
+            onGenerateInitialRoutes: (_, _) => [
+              PageRouteBuilder(
+                settings: (widget.isAndroidTv ? AppRoutes.tvHome : AppRoutes.servers).settings,
+                pageBuilder: (
+                  context,
+                  animation,
+                  secondaryAnimation,
+                ) => widget.isAndroidTv ? _buildTvHome(context) : const ServersScreen(),
+                transitionDuration: Duration.zero,
+                reverseTransitionDuration: Duration.zero,
+              ),
+            ],
           ),
         ),
       ),
@@ -406,7 +403,6 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
     _vpnOperationErrorListenable?.removeListener(_onVpnOperationError);
     _selectedTabNotifier.dispose();
-    _tvSubroute.dispose();
     super.dispose();
   }
 }

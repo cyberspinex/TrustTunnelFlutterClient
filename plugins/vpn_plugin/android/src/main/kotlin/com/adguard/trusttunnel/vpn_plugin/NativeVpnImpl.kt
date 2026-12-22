@@ -26,6 +26,16 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
 
     private enum class Stage { IDLE, PROFILE, PERMISSION, STARTING, STOPPING }
     private data class AppStart(val config: String, val recovery: Boolean, val activity: Activity?)
+    data class TvStatus(
+        val state: String? = null,
+        val stage: String = "IDLE",
+        val error: String? = null,
+        val revision: Long = 0
+    )
+
+    @Volatile
+    var tvStatus = TvStatus()
+        private set
 
     private val main = Handler(Looper.getMainLooper())
     private val reader = TileProfileReader(context)
@@ -96,7 +106,19 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
 
     fun addListener(observer: () -> Unit) { observers.add(observer) }
     fun removeListener(observer: () -> Unit) { observers.remove(observer) }
-    private fun refresh() = observers.toList().forEach { it() }
+    private fun refresh() {
+        val previous = tvStatus
+        val next = TvStatus(if (known) state.name else null, stage.name, when (problem) {
+            null -> null
+            R.string.qs_permission_denied -> "permissionDenied"
+            R.string.qs_permission_failed -> "permissionFailed"
+            R.string.qs_stop_failed -> "stopFailed"
+            R.string.qs_app_vpn_storage, R.string.qs_app_vpn_empty, R.string.qs_app_vpn_package -> null
+            else -> "operation"
+        }, previous.revision)
+        if (next != previous) tvStatus = next.copy(revision = previous.revision + 1)
+        observers.toList().forEach { it() }
+    }
     fun getCurrentState(): VpnManagerState = state
 
     /** All transitions, including callbacks from the SDK's worker thread, are serialized on main. */
@@ -232,8 +254,8 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
     private fun stopNow() {
         if (stage == Stage.STOPPING) return
         val sentStart = stage == Stage.STARTING
-        invalidate()
         problem = null
+        invalidate()
         awaitingConnection = false
         if (!sentStart && state == VpnManagerState.DISCONNECTED) {
             publishState()
@@ -314,8 +336,8 @@ internal class NativeVpnImpl private constructor(private val context: Context) :
     }
 
     private fun begin() {
-        invalidate()
         problem = null
+        invalidate()
     }
 
     private fun invalidate() {
