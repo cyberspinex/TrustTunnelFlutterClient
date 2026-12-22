@@ -9,10 +9,12 @@ enum ServersCardMenuButtonAction {
   share,
   copyLink,
   duplicate,
+  saveToFile,
 }
 
 class ServersCardMenuButton extends StatelessWidget {
   final VoidCallback? onShare;
+  final VoidCallback? onSaveToFile;
   final VoidCallback onCopyLink;
   final VoidCallback onDuplicate;
   final double menuWidth;
@@ -22,6 +24,7 @@ class ServersCardMenuButton extends StatelessWidget {
     required this.onCopyLink,
     required this.onDuplicate,
     this.onShare,
+    this.onSaveToFile,
     this.menuWidth = 200,
     this.buttonWidth = 40,
     super.key,
@@ -64,6 +67,16 @@ class ServersCardMenuButton extends StatelessWidget {
               label: canShare ? context.ln.share : context.ln.copyLink,
             ),
           ),
+          if (onSaveToFile != null)
+            PopupMenuItem<ServersCardMenuButtonAction>(
+              value: ServersCardMenuButtonAction.saveToFile,
+              height: 64,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: MenuItemContent(
+                icon: AssetIcons.fileDownload,
+                label: context.ln.transferSaveToFile,
+              ),
+            ),
           PopupMenuItem<ServersCardMenuButtonAction>(
             value: ServersCardMenuButtonAction.duplicate,
             height: 64,
@@ -89,6 +102,8 @@ class ServersCardMenuButton extends StatelessWidget {
         onShare?.call();
       case ServersCardMenuButtonAction.copyLink:
         onCopyLink();
+      case ServersCardMenuButtonAction.saveToFile:
+        onSaveToFile?.call();
       case ServersCardMenuButtonAction.duplicate:
         onDuplicate();
     }

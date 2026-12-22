@@ -58,5 +58,11 @@
   "updateAction": "更新",
   "updateAvailable": "有可用更新",
   "tryAgain": "重试",
-  "general": "General"
+  "general": "General",
+  "transferSaveToFile": "保存到文件",
+  "transferCredentialsWarning": "文件包含明文登录凭据。请将其保存在安全的位置。",
+  "transferFileSaved": "文件已保存。",
+  "transferIncompleteFile": "无法保存文件。文件可能不完整。",
+  "transferInvalidProfile": "无法导出此配置。请检查设置和文件大小。",
+  "transferSaveUnavailable": "系统文档选择器不可用。"
 }

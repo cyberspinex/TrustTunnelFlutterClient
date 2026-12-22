@@ -90,5 +90,11 @@
   "appVpnReconnectHint": "Переподключение кратковременно прервёт туннель.",
   "appVpnReconnect": "Переподключить сейчас",
   "appVpnRetry": "Повторить",
-  "appVpnRetryApps": "Повторить загрузку списка приложений"
+  "appVpnRetryApps": "Повторить загрузку списка приложений",
+  "transferSaveToFile": "Сохранить в файл",
+  "transferCredentialsWarning": "Файл содержит данные для входа в открытом виде. Храните его в безопасном месте.",
+  "transferFileSaved": "Файл сохранён.",
+  "transferIncompleteFile": "Не удалось сохранить файл. Он может быть неполным.",
+  "transferInvalidProfile": "Не удалось экспортировать профиль. Проверьте настройки и размер файла.",
+  "transferSaveUnavailable": "Системный выбор документа недоступен."
 }

@@ -11,6 +11,7 @@ import 'package:trusttunnel/widgets/common/custom_list_tile_separated.dart';
 class ServersCard extends StatefulWidget {
   final Server server;
   final VoidCallback? onShare;
+  final VoidCallback? onSaveToFile;
   final VoidCallback onCopyLink;
   final VoidCallback onDuplicate;
   final VoidCallback onEdit;
@@ -22,6 +23,7 @@ class ServersCard extends StatefulWidget {
     required this.onDuplicate,
     required this.onEdit,
     this.onShare,
+    this.onSaveToFile,
   });
 
   @override
@@ -52,6 +54,7 @@ class _ServersCardState extends State<ServersCard> {
       onTileTap: widget.onEdit,
       actionBeforeDivider: ServersCardMenuButton(
         onShare: widget.onShare,
+        onSaveToFile: widget.onSaveToFile,
         onCopyLink: widget.onCopyLink,
         onDuplicate: widget.onDuplicate,
       ),

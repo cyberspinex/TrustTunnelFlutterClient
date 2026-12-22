@@ -58,5 +58,11 @@
   "updateAction": "Actualizar",
   "updateAvailable": "Actualización disponible",
   "tryAgain": "Volver a intentar",
-  "general": "General"
+  "general": "General",
+  "transferSaveToFile": "Guardar en archivo",
+  "transferCredentialsWarning": "El archivo contiene credenciales de acceso en texto plano. Guárdalo en un lugar seguro.",
+  "transferFileSaved": "Archivo guardado.",
+  "transferIncompleteFile": "No se pudo guardar el archivo. Puede estar incompleto.",
+  "transferInvalidProfile": "No se puede exportar el perfil. Comprueba los ajustes y el tamaño del archivo.",
+  "transferSaveUnavailable": "El selector de documentos del sistema no está disponible."
 }

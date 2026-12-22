@@ -174,5 +174,11 @@
   },
   "updateAvailable": "Güncelleme mevcut",
   "tryAgain": "Tekrar dene",
-  "general": "Genel"
+  "general": "Genel",
+  "transferSaveToFile": "Dosyaya kaydet",
+  "transferCredentialsWarning": "Dosya, oturum açma bilgilerini düz metin olarak içerir. Güvenli bir yerde saklayın.",
+  "transferFileSaved": "Dosya kaydedildi.",
+  "transferIncompleteFile": "Dosya kaydedilemedi. Dosya eksik olabilir.",
+  "transferInvalidProfile": "Profil dışa aktarılamıyor. Ayarları ve dosya boyutunu kontrol edin.",
+  "transferSaveUnavailable": "Sistem belge seçicisi kullanılamıyor."
 }

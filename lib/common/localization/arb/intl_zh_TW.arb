@@ -58,5 +58,11 @@
   "updateAction": "更新",
   "updateAvailable": "有可用更新",
   "tryAgain": "再次嘗試",
-  "general": "General"
+  "general": "General",
+  "transferSaveToFile": "儲存至檔案",
+  "transferCredentialsWarning": "檔案包含明文登入憑證。請將其存放在安全的位置。",
+  "transferFileSaved": "檔案已儲存。",
+  "transferIncompleteFile": "無法儲存檔案。檔案可能不完整。",
+  "transferInvalidProfile": "無法匯出此設定檔。請檢查設定和檔案大小。",
+  "transferSaveUnavailable": "系統文件選擇器無法使用。"
 }

@@ -58,5 +58,11 @@
   "updateAction": "更新する",
   "updateAvailable": "利用可能なアップデートがあります",
   "tryAgain": "再試行する",
-  "general": "General"
+  "general": "General",
+  "transferSaveToFile": "ファイルに保存",
+  "transferCredentialsWarning": "ファイルにはログイン情報が平文で含まれます。安全な場所に保管してください。",
+  "transferFileSaved": "ファイルを保存しました。",
+  "transferIncompleteFile": "ファイルを保存できませんでした。不完全な可能性があります。",
+  "transferInvalidProfile": "プロファイルをエクスポートできません。設定とファイルサイズを確認してください。",
+  "transferSaveUnavailable": "システムのファイル選択画面を利用できません。"
 }

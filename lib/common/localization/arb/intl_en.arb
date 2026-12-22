@@ -347,5 +347,11 @@
   "appVpnReconnectHint": "Reconnecting now briefly interrupts the tunnel.",
   "appVpnReconnect": "Reconnect now",
   "appVpnRetry": "Retry",
-  "appVpnRetryApps": "Reload the app list"
+  "appVpnRetryApps": "Reload the app list",
+  "transferSaveToFile": "Save to file",
+  "transferCredentialsWarning": "The file contains sign-in credentials in plain text. Keep it in a safe place.",
+  "transferFileSaved": "File saved.",
+  "transferIncompleteFile": "Could not save the file. It may be incomplete.",
+  "transferInvalidProfile": "Cannot export this profile. Check its settings and file size.",
+  "transferSaveUnavailable": "The system document picker is unavailable."
 }

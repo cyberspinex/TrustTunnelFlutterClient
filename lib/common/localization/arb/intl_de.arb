@@ -58,5 +58,11 @@
   "updateAction": "Aktualisieren",
   "updateAvailable": "Update verfügbar",
   "tryAgain": "Erneut versuchen",
-  "general": "Allgemein"
+  "general": "Allgemein",
+  "transferSaveToFile": "In Datei speichern",
+  "transferCredentialsWarning": "Die Datei enthält Anmeldedaten im Klartext. Bewahren Sie sie sicher auf.",
+  "transferFileSaved": "Datei gespeichert.",
+  "transferIncompleteFile": "Die Datei konnte nicht gespeichert werden. Sie ist möglicherweise unvollständig.",
+  "transferInvalidProfile": "Profil kann nicht exportiert werden. Prüfen Sie die Einstellungen und die Dateigröße.",
+  "transferSaveUnavailable": "Die System-Dateiauswahl ist nicht verfügbar."
 }

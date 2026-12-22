@@ -12,6 +12,7 @@ import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope.da
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope_aspect.dart';
 import 'package:trusttunnel/feature/server/servers/widget/servers_card.dart';
 import 'package:trusttunnel/feature/server/servers/widget/servers_empty_placeholder.dart';
+import 'package:trusttunnel/feature/server/transfer/profile_file_export.dart';
 import 'package:trusttunnel/widgets/buttons/custom_floating_action_button.dart';
 import 'package:trusttunnel/widgets/common/scaffold_messenger_provider.dart';
 import 'package:trusttunnel/widgets/custom_app_bar.dart';
@@ -31,6 +32,7 @@ class ServersScreenView extends StatefulWidget {
 
 class _ServersScreenViewState extends State<ServersScreenView> {
   late List<Server> _servers;
+  final _profileFileExport = ProfileFileExport();
   late final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey;
 
   bool get canShareServers =>
@@ -96,6 +98,9 @@ class _ServersScreenViewState extends State<ServersScreenView> {
                           server: server,
                           onEdit: () => _pushServerDetailsScreen(context, serverId: server.id),
                           onShare: canShareServers ? () => _shareServer(context, server) : null,
+                          onSaveToFile: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                              ? () => _profileFileExport.save(context, server.serverData)
+                              : null,
                           onCopyLink: () => _copyServerLink(context, server),
                           onDuplicate: () => _duplicateServer(context, server),
                         ),

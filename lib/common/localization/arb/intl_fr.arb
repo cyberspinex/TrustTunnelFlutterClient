@@ -58,5 +58,11 @@
   "updateAction": "Mettre à jour",
   "updateAvailable": "Mise à jour disponible",
   "tryAgain": "Essayer à nouveau",
-  "general": "General"
+  "general": "General",
+  "transferSaveToFile": "Enregistrer dans un fichier",
+  "transferCredentialsWarning": "Le fichier contient des identifiants en clair. Conservez-le en lieu sûr.",
+  "transferFileSaved": "Fichier enregistré.",
+  "transferIncompleteFile": "Impossible d’enregistrer le fichier. Il peut être incomplet.",
+  "transferInvalidProfile": "Exportation du profil impossible. Vérifiez les paramètres et la taille du fichier.",
+  "transferSaveUnavailable": "Le sélecteur de documents du système est indisponible."
 }
