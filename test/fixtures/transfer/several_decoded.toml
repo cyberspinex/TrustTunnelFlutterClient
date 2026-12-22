@@ -1,0 +1,15 @@
+[endpoint]
+hostname = "vpn.example.invalid"
+addresses = ["192.0.2.18:443", "[2001:db8::8]:8443"]
+has_ipv6 = true
+username = "demo"
+password = "example-only"
+client_random = ""
+client_random_auth_key = "aabbccdd"
+skip_verification = false
+upstream_protocol = "http3"
+tls_profile = "chrome"
+anti_dpi = false
+custom_sni = "front.example.invalid"
+dns_upstreams = ["192.0.2.3:53", "tls://dns.example.invalid"]
+name = "Тест · 02"
