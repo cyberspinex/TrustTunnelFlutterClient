@@ -18,6 +18,7 @@ class TvButton extends StatelessWidget {
     this.checkState,
     this.primary = false,
     this.highlighted = false,
+    this.singleLine = false,
     this.focusNode,
     this.autofocus = false,
   });
@@ -30,6 +31,7 @@ class TvButton extends StatelessWidget {
   final TvCheckState? checkState;
   final bool primary;
   final bool highlighted;
+  final bool singleLine;
   final FocusNode? focusNode;
   final bool autofocus;
 
@@ -100,6 +102,8 @@ class TvButton extends StatelessWidget {
               children: [
                 Text(
                   label,
+                  maxLines: singleLine ? 1 : null,
+                  overflow: singleLine ? TextOverflow.ellipsis : null,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontSize: primary ? (compact ? 28 : 32) : 20,
                     fontWeight: FontWeight.w600,
@@ -112,6 +116,8 @@ class TvButton extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     description,
+                    maxLines: singleLine ? 1 : null,
+                    overflow: singleLine ? TextOverflow.ellipsis : null,
                     style: theme.textTheme.bodySmall?.copyWith(fontSize: 16, height: 1.25, color: onSurface),
                   ),
                 ],

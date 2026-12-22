@@ -212,5 +212,20 @@
   "tvDisabled": "Kapalı",
   "tvProtocolHint": "Sunucunuzun desteklediği bir protokol seçin.",
   "tvChooseCertificate": "Sertifika dosyası seç",
-  "tvCertificateReadError": "Sertifika dosyası okunamadı."
+  "tvCertificateReadError": "Sertifika dosyası okunamadı.",
+  "tvAppsMode": "Mod",
+  "tvAppsAll": "Tümü",
+  "tvAppsSelected": "Seçilenler",
+  "tvAppsSystem": "Sistem",
+  "tvAppsClear": "Temizle",
+  "tvAppsByLetter": "Harfe göre",
+  "tvAppsShared": "Ortak UID",
+  "tvAppsPartial": "Kısmen seçili",
+  "tvAppsSelectGroup": "Grubu seç",
+  "tvAppsClearGroup": "Grubun seçimini kaldır",
+  "tvAppsOthersBypass": "Diğer uygulamalar VPN’i atlar.",
+  "tvAppsOthersVpn": "Diğer uygulamalar VPN profili kurallarını kullanır.",
+  "tvAppsSearch": "Ara",
+  "tvAppsFilters": "Filtreler",
+  "tvAppsToggle": "Seçimi değiştir"
 }

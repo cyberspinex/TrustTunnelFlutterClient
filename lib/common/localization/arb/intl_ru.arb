@@ -128,5 +128,20 @@
   "tvDisabled": "Выключено",
   "tvProtocolHint": "Выберите протокол, который поддерживает ваш сервер.",
   "tvChooseCertificate": "Выбрать файл сертификата",
-  "tvCertificateReadError": "Не удалось прочитать файл сертификата."
+  "tvCertificateReadError": "Не удалось прочитать файл сертификата.",
+  "tvAppsMode": "Режим",
+  "tvAppsAll": "Все",
+  "tvAppsSelected": "Выбранные",
+  "tvAppsSystem": "Системные",
+  "tvAppsClear": "Очистить",
+  "tvAppsByLetter": "По букве",
+  "tvAppsShared": "Общий UID",
+  "tvAppsPartial": "Частичный выбор",
+  "tvAppsSelectGroup": "Выбрать группу",
+  "tvAppsClearGroup": "Снять отметки со всей группы",
+  "tvAppsOthersBypass": "Остальные приложения обходят VPN.",
+  "tvAppsOthersVpn": "Для остальных приложений действуют правила профиля VPN.",
+  "tvAppsSearch": "Поиск",
+  "tvAppsFilters": "Фильтры",
+  "tvAppsToggle": "Выбор"
 }

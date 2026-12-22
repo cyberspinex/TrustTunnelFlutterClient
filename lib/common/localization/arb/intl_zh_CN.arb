@@ -96,5 +96,20 @@
   "tvDisabled": "关闭",
   "tvProtocolHint": "请选择服务器支持的协议。",
   "tvChooseCertificate": "选择证书文件",
-  "tvCertificateReadError": "无法读取证书文件。"
+  "tvCertificateReadError": "无法读取证书文件。",
+  "tvAppsMode": "模式",
+  "tvAppsAll": "全部",
+  "tvAppsSelected": "已选",
+  "tvAppsSystem": "系统应用",
+  "tvAppsClear": "清除",
+  "tvAppsByLetter": "按首字母",
+  "tvAppsShared": "共享 UID",
+  "tvAppsPartial": "部分已选",
+  "tvAppsSelectGroup": "选择整组",
+  "tvAppsClearGroup": "取消整组选择",
+  "tvAppsOthersBypass": "其他应用绕过 VPN。",
+  "tvAppsOthersVpn": "其他应用使用 VPN 配置文件的规则。",
+  "tvAppsSearch": "搜索",
+  "tvAppsFilters": "筛选",
+  "tvAppsToggle": "切换选择"
 }

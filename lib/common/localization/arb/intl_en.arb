@@ -399,5 +399,20 @@
   "tvDisabled": "Off",
   "tvProtocolHint": "Choose a protocol supported by your server.",
   "tvChooseCertificate": "Choose certificate file",
-  "tvCertificateReadError": "Could not read the certificate file."
+  "tvCertificateReadError": "Could not read the certificate file.",
+  "tvAppsMode": "Mode",
+  "tvAppsAll": "All",
+  "tvAppsSelected": "Selected",
+  "tvAppsSystem": "System",
+  "tvAppsClear": "Clear",
+  "tvAppsByLetter": "By letter",
+  "tvAppsShared": "Shared UID",
+  "tvAppsPartial": "Partially selected",
+  "tvAppsSelectGroup": "Select group",
+  "tvAppsClearGroup": "Clear group",
+  "tvAppsOthersBypass": "Other apps bypass the VPN.",
+  "tvAppsOthersVpn": "Other apps use the VPN profile rules.",
+  "tvAppsSearch": "Search",
+  "tvAppsFilters": "Filters",
+  "tvAppsToggle": "Toggle"
 }

@@ -96,5 +96,20 @@
   "tvDisabled": "關閉",
   "tvProtocolHint": "請選擇伺服器支援的通訊協定。",
   "tvChooseCertificate": "選擇憑證檔案",
-  "tvCertificateReadError": "無法讀取憑證檔案。"
+  "tvCertificateReadError": "無法讀取憑證檔案。",
+  "tvAppsMode": "模式",
+  "tvAppsAll": "全部",
+  "tvAppsSelected": "已選",
+  "tvAppsSystem": "系統應用程式",
+  "tvAppsClear": "清除",
+  "tvAppsByLetter": "按首字母",
+  "tvAppsShared": "共用 UID",
+  "tvAppsPartial": "部分已選",
+  "tvAppsSelectGroup": "選取整組",
+  "tvAppsClearGroup": "取消選取整組",
+  "tvAppsOthersBypass": "其他應用程式略過 VPN。",
+  "tvAppsOthersVpn": "其他應用程式使用 VPN 設定檔的規則。",
+  "tvAppsSearch": "搜尋",
+  "tvAppsFilters": "篩選",
+  "tvAppsToggle": "切換選取"
 }

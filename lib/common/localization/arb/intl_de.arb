@@ -96,5 +96,20 @@
   "tvDisabled": "Aus",
   "tvProtocolHint": "Wählen Sie ein vom Server unterstütztes Protokoll aus.",
   "tvChooseCertificate": "Zertifikatsdatei auswählen",
-  "tvCertificateReadError": "Die Zertifikatsdatei konnte nicht gelesen werden."
+  "tvCertificateReadError": "Die Zertifikatsdatei konnte nicht gelesen werden.",
+  "tvAppsMode": "Modus",
+  "tvAppsAll": "Alle",
+  "tvAppsSelected": "Ausgewählt",
+  "tvAppsSystem": "System",
+  "tvAppsClear": "Löschen",
+  "tvAppsByLetter": "Nach Buchstabe",
+  "tvAppsShared": "Gemeinsame UID",
+  "tvAppsPartial": "Teilweise ausgewählt",
+  "tvAppsSelectGroup": "Gruppe auswählen",
+  "tvAppsClearGroup": "Gruppe abwählen",
+  "tvAppsOthersBypass": "Andere Apps umgehen das VPN.",
+  "tvAppsOthersVpn": "Für andere Apps gelten die VPN-Profilregeln.",
+  "tvAppsSearch": "Suche",
+  "tvAppsFilters": "Filter",
+  "tvAppsToggle": "Umschalten"
 }

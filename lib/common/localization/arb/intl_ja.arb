@@ -96,5 +96,20 @@
   "tvDisabled": "オフ",
   "tvProtocolHint": "サーバーが対応しているプロトコルを選択してください。",
   "tvChooseCertificate": "証明書ファイルを選択",
-  "tvCertificateReadError": "証明書ファイルを読み込めませんでした。"
+  "tvCertificateReadError": "証明書ファイルを読み込めませんでした。",
+  "tvAppsMode": "モード",
+  "tvAppsAll": "すべて",
+  "tvAppsSelected": "選択済み",
+  "tvAppsSystem": "システム",
+  "tvAppsClear": "クリア",
+  "tvAppsByLetter": "頭文字",
+  "tvAppsShared": "共有 UID",
+  "tvAppsPartial": "一部選択済み",
+  "tvAppsSelectGroup": "グループを選択",
+  "tvAppsClearGroup": "グループの選択を解除",
+  "tvAppsOthersBypass": "その他のアプリは VPN を経由しません。",
+  "tvAppsOthersVpn": "その他のアプリには VPN プロファイルのルールが適用されます。",
+  "tvAppsSearch": "検索",
+  "tvAppsFilters": "フィルター",
+  "tvAppsToggle": "選択切替"
 }

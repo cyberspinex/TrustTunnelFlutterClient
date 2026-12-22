@@ -6,20 +6,26 @@ import 'package:flutter/services.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_text_input.dart';
 import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_platform.dart';
 import 'package:trusttunnel/widgets/custom_app_bar.dart';
 import 'package:trusttunnel/widgets/scaffold_wrapper.dart';
 
+part 'tv_app_vpn_view.dart';
+
 class AppVpnScreen extends StatefulWidget {
-  const AppVpnScreen({super.key});
+  const AppVpnScreen({super.key, this.initialPackage, this.onPackageFocused});
+
+  final String? initialPackage;
+  final ValueChanged<String>? onPackageFocused;
 
   @override
   State<AppVpnScreen> createState() => _AppVpnScreenState();
 }
 
 class _Rules {
-  _Rules(Map data)
+  _Rules(Map<Object?, Object?> data)
     : enabled = data['enabled'] as bool,
       bypass = data['bypass'] as bool,
       packages = Set<String>.from(data['packages'] as List),
@@ -35,8 +41,8 @@ class _Rules {
 }
 
 class _App {
-  _App(Map data)
-    : name = data['label'] as String,
+  _App(Map<Object?, Object?> data)
+    : name = (data['label'] as String).trim().isEmpty ? data['package'] as String : data['label'] as String,
       package = data['package'] as String,
       uid = data['uid'] as int,
       system = data['system'] as bool;
@@ -58,6 +64,7 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
   Set<String> _effective = {};
   String? _storageError;
   String? _serviceError;
+  String? _editError;
   String _state = 'DISCONNECTED';
   List<List<_App>>? _groups;
   bool _catalogFailed = false;
@@ -101,9 +108,9 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
     super.dispose();
   }
 
-  void _display(Map snapshot) {
-    _saved = snapshot['rules'] is Map ? _Rules(snapshot['rules'] as Map) : null;
-    _applied = snapshot['applied'] is Map ? _Rules(snapshot['applied'] as Map) : null;
+  void _display(Map<Object?, Object?> snapshot) {
+    _saved = snapshot['rules'] is Map ? _Rules(snapshot['rules'] as Map<Object?, Object?>) : null;
+    _applied = snapshot['applied'] is Map ? _Rules(snapshot['applied'] as Map<Object?, Object?>) : null;
     _effective = Set<String>.from(snapshot['effective'] as List? ?? const []);
     _storageError = snapshot['storageError'] as String?;
     _serviceError = snapshot['error'] as String?;
@@ -127,7 +134,7 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
     try {
       final data = await _methods.invokeListMethod<dynamic>('catalog') ?? [];
       final byUid = <int, List<_App>>{};
-      for (final item in data.cast<Map>()) {
+      for (final item in data.cast<Map<Object?, Object?>>()) {
         final app = _App(item);
         (byUid[app.uid] ??= []).add(app);
       }
@@ -171,11 +178,20 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
 
   Future<void> _command(String method, [Map<String, Object?>? args]) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _editError = null;
+    });
     try {
       await _methods.invokeMethod<void>(method, args);
     } on PlatformException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error.code))));
+      if (mounted) {
+        if (TvLayout.contains(context)) {
+          setState(() => _editError = error.code);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error.code))));
+        }
+      }
     } finally {
       if (mounted) {
         await _loadStatus();
@@ -279,17 +295,6 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
       _save(packages: updated);
     }
 
-    if (TvLayout.contains(context)) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: TvButton(
-          label: title,
-          detail: detail,
-          checkState: all ? TvCheckState.checked : (any ? TvCheckState.partial : TvCheckState.unchecked),
-          onPressed: _busy ? null : toggle,
-        ),
-      );
-    }
     return CheckboxListTile(
       value: all ? true : (any ? null : false),
       tristate: true,
@@ -304,6 +309,54 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
     final ln = context.ln;
     final saved = _saved;
     final groups = _groups;
+    if (TvLayout.contains(context)) {
+      final error = _storageError;
+      final applied = _applied;
+      return Scaffold(
+        body: error != null
+            ? Center(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Text(_message(error)),
+                      if (error == 'storage' || error == 'version')
+                        TvButton(label: ln.appVpnReset, autofocus: true, onPressed: _busy ? null : _repair)
+                      else
+                        TvButton(label: ln.appVpnRetry, autofocus: true, onPressed: _loadStatus),
+                    ],
+                  ),
+                ),
+              )
+            : saved == null
+            ? const Center(child: CircularProgressIndicator())
+            : _TvAppVpnView(
+                saved: saved,
+                groups: groups,
+                initialPackage: widget.initialPackage,
+                onPackageFocused: widget.onPackageFocused,
+                catalogFailed: _catalogFailed,
+                retry: _loadCatalog,
+                connection: switch (_state) {
+                  'CONNECTED' => ln.appVpnConnected,
+                  'DISCONNECTED' => ln.appVpnDisconnected,
+                  _ => ln.appVpnTransition,
+                },
+                active: applied == null ? null : '${_mode(applied)} · ${_effective.length}',
+                pending: applied != null && !saved.matches(applied),
+                message: switch (_editError ?? _serviceError) {
+                  final String reason => _message(reason),
+                  null => null,
+                },
+                save: (revision, {enabled, bypass, packages}) {
+                  if (_saved?.revision != revision) {
+                    setState(() => _editError = 'changed');
+                    return;
+                  }
+                  _save(enabled: enabled, bypass: bypass, packages: packages);
+                },
+              ),
+      );
+    }
     final controls = <Widget>[
       if (_storageError case final reason?) ...[
         ListTile(title: Text(_message(reason))),
@@ -385,11 +438,8 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
             ),
           );
         }
-        Widget searchField({FocusNode? focusNode, bool canEdit = true, VoidCallback? onTap}) => TextField(
+        Widget searchField() => TextField(
           controller: _searchController,
-          focusNode: focusNode,
-          canRequestFocus: canEdit,
-          onTap: onTap,
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
             labelText: ln.appVpnSearch,
@@ -399,11 +449,7 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
         controls.add(
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: TvLayout.contains(context)
-                ? TvTextInput(
-                    builder: (_, node, editing, edit) => searchField(focusNode: node, canEdit: editing, onTap: edit),
-                  )
-                : searchField(),
+            child: searchField(),
           ),
         );
         if (visible.isEmpty && missing.isEmpty) controls.add(ListTile(title: Text(ln.appVpnNoMatches)));

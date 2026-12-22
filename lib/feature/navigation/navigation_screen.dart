@@ -49,6 +49,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   late final LoggingNavigatorObserver _loggingNavigatorObserver;
   late final NavigationRouteObserver _routeObserver;
 
+  String? _lastTvPackage;
   ServerData? _deepLinkData;
   PageRoute<dynamic>? _activeAppVersionRoute;
   AppVersionAndUpdatingScopeController? _updatesController;
@@ -166,7 +167,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
     servers: ServersScope.controllerOf(context, listen: false),
     operationErrors: VpnScope.operationErrorsOf(context),
     openServers: () => _openTvServers(context),
-    openAppVpn: () => _openTvSection(const AppVpnScreen(), AppRoutes.appVpn),
+    openAppVpn: () => _openTvSection(
+      AppVpnScreen(initialPackage: _lastTvPackage, onPackageFocused: (package) => _lastTvPackage = package),
+      AppRoutes.appVpn,
+    ),
     openSettings: () => _openTvSection(const SettingsScreen(), AppRoutes.settings),
     readProfile: () => _readTvProfile(context),
   );
