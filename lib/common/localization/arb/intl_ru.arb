@@ -143,5 +143,11 @@
   "tvAppsOthersVpn": "Для остальных приложений действуют правила профиля VPN.",
   "tvAppsSearch": "Поиск",
   "tvAppsFilters": "Фильтры",
-  "tvAppsToggle": "Выбор"
+  "tvAppsToggle": "Выбор",
+  "tvAppsChanges": "Что изменится",
+  "tvAppsAdded": "Добавленные пакеты",
+  "tvAppsRemoved": "Удалённые из правила пакеты",
+  "tvAppsApplying": "Применяем правила…",
+  "tvAppsRefresh": "Обновить статус",
+  "tvAppsUnconfirmed": "Служба пока не подтвердила изменение. Обновите статус."
 }

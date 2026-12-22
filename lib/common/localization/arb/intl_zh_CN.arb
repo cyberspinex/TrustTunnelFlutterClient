@@ -111,5 +111,11 @@
   "tvAppsOthersVpn": "其他应用使用 VPN 配置文件的规则。",
   "tvAppsSearch": "搜索",
   "tvAppsFilters": "筛选",
-  "tvAppsToggle": "切换选择"
+  "tvAppsToggle": "切换选择",
+  "tvAppsChanges": "变更内容",
+  "tvAppsAdded": "新增的软件包",
+  "tvAppsRemoved": "移除的软件包",
+  "tvAppsApplying": "正在应用规则…",
+  "tvAppsRefresh": "刷新状态",
+  "tvAppsUnconfirmed": "服务尚未确认更改。请刷新状态。"
 }

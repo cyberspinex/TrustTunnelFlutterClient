@@ -37,6 +37,11 @@ class _TvAppVpnView extends StatefulWidget {
     required this.connection,
     required this.active,
     required this.pending,
+    required this.changes,
+    required this.reconnect,
+    required this.refresh,
+    required this.retrySave,
+    required this.applying,
     required this.message,
     required this.save,
   });
@@ -50,6 +55,11 @@ class _TvAppVpnView extends StatefulWidget {
   final String connection;
   final String? active;
   final bool pending;
+  final VoidCallback? changes;
+  final VoidCallback? reconnect;
+  final VoidCallback? refresh;
+  final VoidCallback? retrySave;
+  final bool applying;
   final String? message;
   final void Function(String revision, {bool? enabled, bool? bypass, Set<String>? packages}) save;
 
@@ -63,6 +73,9 @@ class _TvAppVpnViewState extends State<_TvAppVpnView> {
   final _filters = {for (final filter in _Filter.values) filter: FocusNode()};
   final _list = FocusNode(debugLabel: 'TV apps list');
   final _retry = FocusNode();
+  final _apply = FocusNode();
+  final _retrySave = FocusNode();
+  final _refreshStatus = FocusNode();
   final _scroll = ScrollController();
   final _search = TextEditingController();
   _Filter _filter = _Filter.all;
@@ -92,7 +105,7 @@ class _TvAppVpnViewState extends State<_TvAppVpnView> {
   @override
   void dispose() {
     _list.removeListener(_listFocusChanged);
-    for (final node in [_sidebarFocus, _mode, ..._filters.values, _list, _retry]) {
+    for (final node in [_sidebarFocus, _mode, ..._filters.values, _list, _retry, _apply, _retrySave, _refreshStatus]) {
       node.dispose();
     }
     _scroll.dispose();
@@ -103,6 +116,11 @@ class _TvAppVpnViewState extends State<_TvAppVpnView> {
   @override
   void didUpdateWidget(_TvAppVpnView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if ((_apply.hasFocus && widget.reconnect == null) ||
+        (_retrySave.hasFocus && widget.retrySave == null) ||
+        (_refreshStatus.hasFocus && widget.refresh == null)) {
+      _afterLayout(_focusFilter);
+    }
     if (oldWidget.groups == widget.groups &&
         oldWidget.saved.revision == widget.saved.revision &&
         oldWidget.catalogFailed == widget.catalogFailed) {
@@ -270,6 +288,7 @@ class _TvAppVpnViewState extends State<_TvAppVpnView> {
     final saved = widget.saved;
     final current = _currentMode;
     final ln = context.ln;
+    var review = false;
     final choice = await showTvDialog<_Mode>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -292,12 +311,26 @@ class _TvAppVpnViewState extends State<_TvAppVpnView> {
                   autofocus: current == mode,
                   onPressed: () => Navigator.pop(dialog, mode),
                 ),
+              if (widget.changes != null)
+                TvButton(
+                  label: ln.tvAppsChanges,
+                  onPressed: () {
+                    review = true;
+                    Navigator.pop(dialog);
+                  },
+                ),
+              _TvRuleLine(ln.appVpnLockdown),
             ],
           ),
         ),
       ),
     );
-    if (!mounted || choice == null || choice == current) return;
+    if (!mounted) return;
+    if (review) {
+      widget.changes?.call();
+      return;
+    }
+    if (choice == null || choice == current) return;
     widget.save(
       saved.revision,
       enabled: choice != _Mode.off,
@@ -432,6 +465,13 @@ class _TvAppVpnViewState extends State<_TvAppVpnView> {
               ),
             ),
             if (_search.text.isNotEmpty) TvButton(label: ln.tvAppsClear, onPressed: _clearSearch),
+            if (widget.retrySave != null)
+              TvButton(label: ln.appVpnRetry, focusNode: _retrySave, onPressed: widget.retrySave),
+            if (widget.refresh != null)
+              TvButton(label: ln.tvAppsRefresh, focusNode: _refreshStatus, onPressed: widget.refresh),
+            if (widget.pending)
+              TvButton(label: ln.appVpnReconnect, focusNode: _apply, icon: Icons.sync, onPressed: widget.reconnect),
+            _TvRuleLine(ln.appVpnLockdown),
           ],
         ),
       ),
@@ -498,15 +538,16 @@ class _TvAppVpnViewState extends State<_TvAppVpnView> {
     final ln = context.ln;
     final theme = Theme.of(context).textTheme;
     final saved = widget.saved;
-    final notice =
-        widget.message ??
-        (saved.enabled && widget.groups != null && !_hasInstalledSelection
-            ? saved.bypass
-                  ? ln.appVpnNoExclusions
-                  : ln.appVpnEmpty
-            : widget.pending
-            ? ln.appVpnPending
-            : null);
+    final notice = widget.applying
+        ? ln.tvAppsApplying
+        : widget.message ??
+              (saved.enabled && widget.groups != null && !_hasInstalledSelection
+                  ? saved.bypass
+                        ? ln.appVpnNoExclusions
+                        : ln.appVpnEmpty
+                  : widget.pending
+                  ? ln.appVpnPending
+                  : null);
     return PopScope(
       canPop: _search.text.isEmpty,
       onPopInvokedWithResult: (popped, _) {

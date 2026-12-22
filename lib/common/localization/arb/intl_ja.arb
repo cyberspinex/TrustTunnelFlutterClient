@@ -111,5 +111,11 @@
   "tvAppsOthersVpn": "その他のアプリには VPN プロファイルのルールが適用されます。",
   "tvAppsSearch": "検索",
   "tvAppsFilters": "フィルター",
-  "tvAppsToggle": "選択切替"
+  "tvAppsToggle": "選択切替",
+  "tvAppsChanges": "変更内容",
+  "tvAppsAdded": "追加されるパッケージ",
+  "tvAppsRemoved": "削除されるパッケージ",
+  "tvAppsApplying": "ルールを適用中…",
+  "tvAppsRefresh": "状態を更新",
+  "tvAppsUnconfirmed": "サービスによる変更の確認がまだありません。状態を更新してください。"
 }

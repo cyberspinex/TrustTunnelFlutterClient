@@ -119,7 +119,7 @@ class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver
     if (widget.servers.servers.isEmpty) return _HomeAction.read;
     final selected = widget.servers.selectedServer;
     if (selected == null) return _HomeAction.chooseServer;
-    if (status.rulesError != null || status.saved == null) return _HomeAction.chooseApps;
+    if (!status.canApplyRules) return _HomeAction.chooseApps;
     if (widget.vpn.isConfigurationLoading) return _HomeAction.wait;
     if (!widget.vpn.canStartUsing(selected.id)) return _HomeAction.chooseServer;
     return _HomeAction.connect;

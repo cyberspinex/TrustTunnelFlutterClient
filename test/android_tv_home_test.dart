@@ -119,6 +119,20 @@ void main() {
     await home.close();
   });
 
+  testWidgets('an unvalidated rule or zero installed allowed packages cannot start the TV tunnel', (tester) async {
+    final home = _Home(tester);
+    home.status['rules'] = _rules(['net.example.removed']);
+    home.status['nextCount'] = null;
+    await home.show();
+    expect(find.widgetWithText(TvButton, 'Choose apps'), findsOneWidget);
+    await home.update({'nextCount': 0});
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(home.vpn.starts, isEmpty);
+    expect(home.sections, ['appVpn']);
+    await home.close();
+  });
+
   testWidgets('a clean installation calls the file entry point, while server selection never starts VPN', (
     tester,
   ) async {

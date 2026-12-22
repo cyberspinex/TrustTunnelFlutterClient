@@ -31,7 +31,7 @@ final class TvHomeStatus {
       applied = _rule(data['applied']),
       activeCount = (data['effective'] as List<Object?>?)?.length,
       nextCount = data['nextCount'] as int?,
-      rulesError = (data['storageError'] ?? data['validationError']) as String?,
+      _rulesError = (data['storageError'] ?? data['validationError']) as String?,
       serviceError = data['error'] as String?,
       revision = data['connectionRevision'] as int?,
       connectionError = data['connectionError'] as String?;
@@ -42,7 +42,17 @@ final class TvHomeStatus {
   final TvAppRule? applied;
   final int? activeCount;
   final int? nextCount;
-  final String? rulesError;
+  final String? _rulesError;
+
+  String? get rulesError {
+    final rule = saved;
+    if (_rulesError != null || rule == null) return _rulesError;
+    if (rule.enabled && !rule.bypass && (rule.packages.isEmpty || nextCount == 0)) return 'empty';
+    return null;
+  }
+
+  bool get canApplyRules => saved != null && rulesError == null && nextCount != null && nextCount! >= 0;
+
   final String? serviceError;
   final String? connectionError;
   final int? revision;

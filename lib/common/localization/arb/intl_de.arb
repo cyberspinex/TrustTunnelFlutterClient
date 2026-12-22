@@ -111,5 +111,11 @@
   "tvAppsOthersVpn": "Für andere Apps gelten die VPN-Profilregeln.",
   "tvAppsSearch": "Suche",
   "tvAppsFilters": "Filter",
-  "tvAppsToggle": "Umschalten"
+  "tvAppsToggle": "Umschalten",
+  "tvAppsChanges": "Was ändert sich?",
+  "tvAppsAdded": "Hinzugefügte Pakete",
+  "tvAppsRemoved": "Entfernte Pakete",
+  "tvAppsApplying": "Regeln werden angewendet…",
+  "tvAppsRefresh": "Status aktualisieren",
+  "tvAppsUnconfirmed": "Der Dienst hat die Änderung noch nicht bestätigt. Aktualisieren Sie den Status."
 }

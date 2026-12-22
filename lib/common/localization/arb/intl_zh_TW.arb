@@ -111,5 +111,11 @@
   "tvAppsOthersVpn": "其他應用程式使用 VPN 設定檔的規則。",
   "tvAppsSearch": "搜尋",
   "tvAppsFilters": "篩選",
-  "tvAppsToggle": "切換選取"
+  "tvAppsToggle": "切換選取",
+  "tvAppsChanges": "變更內容",
+  "tvAppsAdded": "新增的套件",
+  "tvAppsRemoved": "移除的套件",
+  "tvAppsApplying": "正在套用規則…",
+  "tvAppsRefresh": "重新整理狀態",
+  "tvAppsUnconfirmed": "服務尚未確認變更。請重新整理狀態。"
 }

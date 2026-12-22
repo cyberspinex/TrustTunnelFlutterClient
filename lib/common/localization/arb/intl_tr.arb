@@ -227,5 +227,11 @@
   "tvAppsOthersVpn": "Diğer uygulamalar VPN profili kurallarını kullanır.",
   "tvAppsSearch": "Ara",
   "tvAppsFilters": "Filtreler",
-  "tvAppsToggle": "Seçimi değiştir"
+  "tvAppsToggle": "Seçimi değiştir",
+  "tvAppsChanges": "Ne değişecek?",
+  "tvAppsAdded": "Eklenen paketler",
+  "tvAppsRemoved": "Kaldırılan paketler",
+  "tvAppsApplying": "Kurallar uygulanıyor…",
+  "tvAppsRefresh": "Durumu yenile",
+  "tvAppsUnconfirmed": "Hizmet değişikliği henüz doğrulamadı. Durumu yenileyin."
 }

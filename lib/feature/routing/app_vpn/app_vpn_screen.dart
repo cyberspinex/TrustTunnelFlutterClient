@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
+import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_home_status.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_text_input.dart';
@@ -12,6 +14,7 @@ import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_platform.dart';
 import 'package:trusttunnel/widgets/custom_app_bar.dart';
 import 'package:trusttunnel/widgets/scaffold_wrapper.dart';
 
+part 'tv_app_vpn_changes.dart';
 part 'tv_app_vpn_view.dart';
 
 class AppVpnScreen extends StatefulWidget {
@@ -57,6 +60,12 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
   static const _methods = AppVpnPlatform.methods;
   late final StreamSubscription<dynamic> _events;
   Timer? _packageRefresh;
+  bool? _isTv;
+  TvHomeStatus? _status;
+  Map<String, Object?>? _failedSave;
+  Timer? _applyTimeout;
+  String? _applyingRevision;
+  bool _confirming = false;
   int _statusRequest = 0;
   int _catalogRequest = 0;
   _Rules? _saved;
@@ -81,14 +90,25 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
         _packageRefresh?.cancel();
         _packageRefresh = Timer(
           const Duration(milliseconds: 200),
-          _loadCatalog,
+          () {
+            _loadCatalog();
+            if (_isTv == true) _loadStatus();
+          },
         );
       } else {
         _loadStatus();
       }
     }, onError: (_) => _loadStatus());
-    _loadStatus();
     _loadCatalog();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tv = TvLayout.contains(context);
+    if (_isTv == tv) return;
+    _isTv = tv;
+    _loadStatus();
   }
 
   @override
@@ -103,29 +123,64 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _packageRefresh?.cancel();
+    _applyTimeout?.cancel();
     _searchController.dispose();
     _events.cancel();
     super.dispose();
   }
 
-  void _display(Map<Object?, Object?> snapshot) {
-    _saved = snapshot['rules'] is Map ? _Rules(snapshot['rules'] as Map<Object?, Object?>) : null;
-    _applied = snapshot['applied'] is Map ? _Rules(snapshot['applied'] as Map<Object?, Object?>) : null;
+  void _display(Map<String, Object?> snapshot) {
+    final rules = snapshot['rules'];
+    final applied = snapshot['applied'];
+    _saved = rules is Map<Object?, Object?> ? _Rules(rules) : null;
+    _applied = applied is Map<Object?, Object?> ? _Rules(applied) : null;
     _effective = Set<String>.from(snapshot['effective'] as List? ?? const []);
-    _storageError = snapshot['storageError'] as String?;
+    _storageError = snapshot['storageError'] as String? ?? (_saved == null ? 'operation' : null);
     _serviceError = snapshot['error'] as String?;
-    _state = snapshot['state'] as String;
+    _state = snapshot['state'] as String? ?? 'UNKNOWN';
+    if (_isTv != true) return;
+    _status = TvHomeStatus(snapshot);
+    if (_editError == 'session' && _status!.rulesError != null) _editError = null;
+    if (_editError == 'unconfirmed' && _applied != null && _saved?.matches(_applied!) == true) {
+      _editError = null;
+    }
+    if (_failedSave != null && _saved != null && _saved?.revision != _failedSave!['revision']) {
+      _failedSave = null;
+      _editError = 'changed';
+    }
+    if (_applyingRevision != null &&
+        (_applied?.revision == _applyingRevision || _serviceError != null || _state == 'DISCONNECTED')) {
+      _clearApply();
+    }
   }
 
-  Future<void> _loadStatus() async {
+  void _clearApply() {
+    _applyTimeout?.cancel();
+    _applyingRevision = null;
+  }
+
+  Future<bool> _loadStatus() async {
     final request = ++_statusRequest;
+    final tv = _isTv == true;
     try {
-      final snapshot = await _methods.invokeMapMethod<String, dynamic>(
-        'status',
+      final read = _methods.invokeMapMethod<String, Object?>(
+        tv ? 'tvStatus' : 'status',
+        tv ? {'validateNext': true} : null,
       );
-      if (mounted && request == _statusRequest && snapshot != null) setState(() => _display(snapshot));
-    } on PlatformException catch (error) {
-      if (mounted && request == _statusRequest) setState(() => _storageError = error.code);
+      final snapshot = await (tv ? read.timeout(const Duration(seconds: 5)) : read);
+      if (!mounted || request != _statusRequest) return false;
+      if (snapshot == null) throw PlatformException(code: 'operation');
+      setState(() => _display(snapshot));
+      return true;
+    } on Object catch (error) {
+      if (mounted && request == _statusRequest) {
+        setState(() {
+          _status = null;
+          _storageError = error is PlatformException ? error.code : 'operation';
+          _applied = null;
+        });
+      }
+      return false;
     }
   }
 
@@ -165,6 +220,8 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
   String _message(String reason) {
     final ln = context.ln;
     return switch (reason) {
+      'session' => ln.tvServerStateChanged,
+      'unconfirmed' => ln.tvAppsUnconfirmed,
       'empty' => ln.appVpnEmpty,
       'group' => ln.appVpnSharedError,
       'storage' || 'version' => ln.appVpnStorageError,
@@ -181,15 +238,33 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
     setState(() {
       _busy = true;
       _editError = null;
+      _failedSave = null;
+      if (_isTv == true && method == 'reconnect') {
+        // A successful channel call only queues the service command.
+        _applyingRevision = args!['revision'] as String;
+        _applyTimeout = Timer(const Duration(seconds: 15), () {
+          setState(() {
+            _clearApply();
+            _editError = 'unconfirmed';
+          });
+          _loadStatus();
+        });
+      }
     });
     try {
-      await _methods.invokeMethod<void>(method, args);
-    } on PlatformException catch (error) {
+      final command = _methods.invokeMethod<void>(method, args);
+      await (_isTv == true ? command.timeout(const Duration(seconds: 15)) : command);
+    } on Object catch (error) {
+      final code = error is PlatformException ? error.code : 'operation';
       if (mounted) {
         if (TvLayout.contains(context)) {
-          setState(() => _editError = error.code);
+          setState(() {
+            if (method == 'reconnect') _clearApply();
+            if (method == 'save' && code == 'write') _failedSave = args;
+            _editError = code;
+          });
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error.code))));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(code))));
         }
       }
     } finally {
@@ -202,13 +277,82 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
 
   void _save({bool? enabled, bool? bypass, Set<String>? packages}) {
     final current = _saved;
-    if (current == null) return;
+    if (current == null || _applyingRevision != null) return;
     _command('save', {
       'enabled': enabled ?? current.enabled,
       'bypass': bypass ?? current.bypass,
       'packages': (packages ?? current.packages).toList(),
       'revision': current.revision,
     });
+  }
+
+  bool get _unknownRules {
+    final status = _status;
+    if (status == null || !status.isKnown) return true;
+    if (status.state == VpnState.disconnected) return false;
+    return _applied == null || status.activeCount == null;
+  }
+
+  bool get _canReconnect {
+    final status = _status;
+    return !_busy &&
+        _applyingRevision == null &&
+        !_unknownRules &&
+        _storageError == null &&
+        status != null &&
+        status.state == VpnState.connected &&
+        status.stage == TvVpnStage.idle &&
+        status.canApplyRules &&
+        status.hasPendingRules;
+  }
+
+  Future<void> _review({required bool reconnect}) async {
+    final saved = _saved;
+    final applied = _applied;
+    final before = _status;
+    final effective = _effective;
+    if (_confirming || saved == null || applied == null || before == null || (reconnect && !_canReconnect)) return;
+    _confirming = true;
+    try {
+      final confirmed = await showTvDialog<bool>(
+        context: context,
+        builder: (_) => _TvRuleChanges(
+          active: _mode(applied),
+          next: _mode(saved),
+          previous: applied.enabled ? applied.packages : const {},
+          desired: saved.enabled ? saved.packages : const {},
+          effective: effective,
+          reconnect: reconnect,
+        ),
+      );
+      if (!mounted || !reconnect || confirmed != true) return;
+      final fresh = await _loadStatus();
+      if (!mounted || ModalRoute.isCurrentOf(context) == false) return;
+      if (!fresh ||
+          !_canReconnect ||
+          before.revision != _status?.revision ||
+          _saved?.revision != saved.revision ||
+          _applied?.revision != applied.revision ||
+          !saved.matches(_saved!) ||
+          !applied.matches(_applied!) ||
+          !setEquals(_effective, effective) ||
+          before.nextCount != _status?.nextCount) {
+        setState(
+          () => _editError = _status?.rulesError ?? (_saved?.revision != saved.revision ? 'changed' : 'session'),
+        );
+        return;
+      }
+      await _command('reconnect', {'revision': saved.revision});
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  Future<void> _retrySave() async {
+    final args = _failedSave;
+    if (_busy || args == null) return;
+    if (!await _loadStatus() || !mounted || _failedSave != args || _busy) return;
+    await _command('save', args);
   }
 
   Future<void> _repair() async {
@@ -220,6 +364,7 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
         content: Text(ln.appVpnResetDescription),
         actions: [
           TextButton(
+            autofocus: _isTv == true,
             onPressed: () => Navigator.pop(dialog, false),
             child: Text(ln.cancel),
           ),
@@ -312,6 +457,12 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
     if (TvLayout.contains(context)) {
       final error = _storageError;
       final applied = _applied;
+      final status = _status;
+      final unknown = _unknownRules;
+      final pending = !unknown && status?.state != VpnState.disconnected && status?.hasPendingRules == true;
+      final editable = !_busy && _applyingRevision == null;
+      final problem = _editError ?? status?.rulesError ?? _serviceError;
+      final noExclusions = saved != null && saved.enabled && saved.bypass && status?.nextCount == 0;
       return Scaffold(
         body: error != null
             ? Center(
@@ -319,10 +470,10 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
                   child: Column(
                     children: [
                       Text(_message(error)),
+                      if (_editError case final reason?) Text(_message(reason)),
+                      TvButton(label: ln.appVpnRetry, autofocus: true, onPressed: _loadStatus),
                       if (error == 'storage' || error == 'version')
-                        TvButton(label: ln.appVpnReset, autofocus: true, onPressed: _busy ? null : _repair)
-                      else
-                        TvButton(label: ln.appVpnRetry, autofocus: true, onPressed: _loadStatus),
+                        TvButton(label: ln.appVpnReset, onPressed: _busy ? null : _repair),
                     ],
                   ),
                 ),
@@ -336,18 +487,36 @@ class _AppVpnScreenState extends State<AppVpnScreen> with WidgetsBindingObserver
                 onPackageFocused: widget.onPackageFocused,
                 catalogFailed: _catalogFailed,
                 retry: _loadCatalog,
-                connection: switch (_state) {
-                  'CONNECTED' => ln.appVpnConnected,
-                  'DISCONNECTED' => ln.appVpnDisconnected,
-                  _ => ln.appVpnTransition,
-                },
-                active: applied == null ? null : '${_mode(applied)} · ${_effective.length}',
-                pending: applied != null && !saved.matches(applied),
-                message: switch (_editError ?? _serviceError) {
-                  final String reason => _message(reason),
-                  null => null,
-                },
+                connection: status?.isKnown != true
+                    ? ln.tvUnknownStatus
+                    : switch (_state) {
+                        'CONNECTED' => ln.appVpnConnected,
+                        'DISCONNECTED' => ln.appVpnDisconnected,
+                        _ => ln.appVpnTransition,
+                      },
+                active: unknown
+                    ? ln.tvUnknownAppRule
+                    : applied == null || status?.state == VpnState.disconnected
+                    ? null
+                    : '${_mode(applied)} · ${_effective.length}',
+                pending: pending,
+                applying: _applyingRevision != null,
+                changes: pending ? () => _review(reconnect: false) : null,
+                reconnect: _canReconnect ? () => _review(reconnect: true) : null,
+                refresh: unknown || _editError == 'session' || _editError == 'unconfirmed' || _editError == 'operation'
+                    ? () {
+                        setState(() => _editError = null);
+                        _loadStatus();
+                      }
+                    : null,
+                retrySave: _failedSave != null && editable ? _retrySave : null,
+                message: problem != null
+                    ? _message(problem)
+                    : noExclusions
+                    ? ln.appVpnNoExclusions
+                    : null,
                 save: (revision, {enabled, bypass, packages}) {
+                  if (!editable) return;
                   if (_saved?.revision != revision) {
                     setState(() => _editError = 'changed');
                     return;

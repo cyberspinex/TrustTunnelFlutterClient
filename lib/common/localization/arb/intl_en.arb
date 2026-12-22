@@ -414,5 +414,11 @@
   "tvAppsOthersVpn": "Other apps use the VPN profile rules.",
   "tvAppsSearch": "Search",
   "tvAppsFilters": "Filters",
-  "tvAppsToggle": "Toggle"
+  "tvAppsToggle": "Toggle",
+  "tvAppsChanges": "What will change",
+  "tvAppsAdded": "Packages added",
+  "tvAppsRemoved": "Packages removed",
+  "tvAppsApplying": "Applying rules…",
+  "tvAppsRefresh": "Refresh status",
+  "tvAppsUnconfirmed": "The service has not confirmed the change. Refresh the status."
 }

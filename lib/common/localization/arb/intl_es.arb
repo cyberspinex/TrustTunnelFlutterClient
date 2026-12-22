@@ -111,5 +111,11 @@
   "tvAppsOthersVpn": "Las demás aplicaciones usan las reglas del perfil VPN.",
   "tvAppsSearch": "Buscar",
   "tvAppsFilters": "Filtros",
-  "tvAppsToggle": "Alternar"
+  "tvAppsToggle": "Alternar",
+  "tvAppsChanges": "Qué cambiará",
+  "tvAppsAdded": "Paquetes añadidos",
+  "tvAppsRemoved": "Paquetes eliminados",
+  "tvAppsApplying": "Aplicando reglas…",
+  "tvAppsRefresh": "Actualizar estado",
+  "tvAppsUnconfirmed": "El servicio aún no ha confirmado el cambio. Actualiza el estado."
 }
