@@ -39,6 +39,7 @@ dependencies:
   rxdart: 0.28.0
   screen_retriever: 0.2.0
   shared_preferences: 2.5.5
+  toml: 0.18.0
   url_launcher: 6.3.2
   vpn_plugin:
     path: plugins/vpn_plugin

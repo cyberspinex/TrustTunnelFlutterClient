@@ -1,20 +1,110 @@
+import 'dart:io' show File;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trusttunnel/common/error/model/presentation_exception.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
+import 'package:trusttunnel/common/router/app_routes.dart';
 import 'package:trusttunnel/common/theme/app_theme.dart';
+import 'package:trusttunnel/data/model/routing_mode.dart';
+import 'package:trusttunnel/data/model/routing_profile.dart';
+import 'package:trusttunnel/data/model/routing_profile_data.dart';
 import 'package:trusttunnel/data/model/server.dart';
 import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
+import 'package:trusttunnel/feature/navigation/widgets/navigation_route_observer.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_home_screen.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_profile_import.dart';
+import 'package:trusttunnel/feature/routing/routing_details/model/routing_profile_name.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope_controller.dart';
 import 'package:trusttunnel/feature/server/servers/widget/tv_servers_screen.dart';
+import 'package:trusttunnel/feature/server/transfer/profile_file_reader.dart';
+import 'package:trusttunnel/feature/server/transfer/profile_import_store.dart';
+import 'package:trusttunnel/feature/server/transfer/profile_preview.dart';
+import 'package:trusttunnel/feature/server/transfer/profile_transfer.dart';
 import 'package:trusttunnel/feature/vpn/widgets/vpn_scope_controller.dart';
 
 void main() {
+  testWidgets('empty TV home reads a profile and waits for a new OK after choosing the default', (tester) async {
+    final home = _Home(tester, realServers: true, importFiles: true);
+    home.servers.items = [];
+    await home.show();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(home.fileCalls, ['takeExternal', 'open']);
+    expect(find.text('Check connection settings'), findsOneWidget);
+    expect(home.servers.items, isEmpty);
+    await home.confirmImport(select: true);
+    expect(home.servers.selectedServer?.id, 'imported');
+    expect(home.vpn.starts, isEmpty);
+    expect(home.importer.primaryFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    expect(home.vpn.starts, ['imported']);
+    await home.close();
+  });
+
+  testWidgets('TV list restores the file action on picker cancel, preview Back and keep current', (tester) async {
+    final home = _Home(tester, realServers: true, importFiles: true)..connected();
+    home.cancelPicker = true;
+    await home.show();
+    await home.focusFile();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(home.servers.items, hasLength(2));
+    home.cancelPicker = false;
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(find.text('Check connection settings'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(home.servers.items, hasLength(2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    await home.confirmImport(select: false);
+    expect(home.servers.selectedServer?.id, 'a');
+    expect(find.widgetWithText(TvButton, 'Тест · 03'), findsOneWidget);
+    expect(find.text('Save to file'), findsNothing);
+    expect(home.vpn.stops, 0);
+    expect(home.vpn.starts, isEmpty);
+    home.cancelPicker = true;
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(home.fileCalls.where((method) => method == 'open'), hasLength(4));
+    await home.close();
+  });
+
+  testWidgets('importing from TV list changes the next server without restarting the active one', (tester) async {
+    final home = _Home(tester, realServers: true, importFiles: true)..connected();
+    await home.show();
+    await home.focusFile();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    await home.confirmImport(select: true);
+    expect(find.byType(TvServersScreen), findsNothing);
+    expect(home.importer.primaryFocus.hasPrimaryFocus, isTrue);
+    expect(find.text('Server A'), findsOneWidget);
+    expect(find.text('Next connection · Тест · 03'), findsOneWidget);
+    expect(home.vpn.activeServerId, 'a');
+    expect(home.vpn.stops, 0);
+    expect(home.vpn.starts, isEmpty);
+    await home.close();
+  });
+
+  testWidgets('cold VIEW reaches preview without opening picker or starting VPN', (tester) async {
+    final home = _Home(tester, realServers: true, importFiles: true)..external = true;
+    await home.show();
+    expect(home.fileCalls, ['takeExternal']);
+    expect(find.text('Check connection settings'), findsOneWidget);
+    await home.confirmImport(select: true);
+    expect(home.importer.primaryFocus.hasPrimaryFocus, isTrue);
+    expect(home.servers.selectedServer?.id, 'imported');
+    expect(home.vpn.starts, isEmpty);
+    await home.close();
+  });
+
   testWidgets('a launcher release does not connect, and one fresh OK submits exactly one start', (tester) async {
     final home = _Home(tester);
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
@@ -340,7 +430,44 @@ Map<String, Object?> _rules(List<String> packages) => {
 };
 
 class _Home {
-  _Home(this.tester, {this.realServers = false});
+  _Home(this.tester, {this.realServers = false, this.importFiles = false});
+
+  final bool importFiles;
+  bool cancelPicker = false;
+  bool external = false;
+  final fileCalls = <String>[];
+  final routes = NavigationRouteObserver(onTopRouteChanged: (_) {});
+  late final importer = TvProfileImport(
+    routes,
+    preview: (context, result) => showProfilePreview(context, result, store: _ImportStore(servers), servers: servers),
+  );
+
+  Future<void> readFile() async {
+    if (!importFiles) {
+      sections.add('file');
+      return;
+    }
+    await importer.pick(nav.currentContext!);
+  }
+
+  Future<void> focusFile() async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < servers.items.length; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Future<void> confirmImport({required bool select}) async {
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Server added'), findsOneWidget);
+    await tester.tap(find.text(select ? 'Set as default' : 'Keep current settings'));
+    await tester.pumpAndSettle();
+  }
 
   final WidgetTester tester;
   final bool realServers;
@@ -372,12 +499,34 @@ class _Home {
     addTearDown(servers.dispose);
     addTearDown(vpn.dispose);
     addTearDown(errors.dispose);
+    addTearDown(importer.dispose);
     final messenger = tester.binding.defaultBinaryMessenger;
+    if (importFiles) {
+      messenger.setMockMethodCallHandler(ProfileFileReader.channel, (call) async {
+        fileCalls.add(call.method);
+        if (call.method == 'takeExternal' && !external) return {'status': 'none'};
+        if (cancelPicker) return {'status': 'cancelled'};
+        external = false;
+        return {'status': 'read', 'bytes': File('test/fixtures/transfer/single.toml').readAsBytesSync()};
+      });
+    }
     messenger.setMockMethodCallHandler(const MethodChannel('trusttunnel/app_vpn'), (_) async => status);
     messenger.setMockMethodCallHandler(const MethodChannel(_events), (_) async => null);
+    final home = TvLayout(
+      child: TvHomeScreen(
+        primaryFocus: importer.primaryFocus,
+        vpn: vpn,
+        servers: servers,
+        operationErrors: errors,
+        openServers: realServers ? _openRealServers : () => _open('servers'),
+        openAppVpn: () => _open('appVpn'),
+        openSettings: () => _open('settings'),
+        readProfile: readFile,
+      ),
+    );
     await tester.pumpWidget(
       MaterialApp(
-        navigatorKey: nav,
+        navigatorKey: importFiles ? null : nav,
         theme: realServers ? AppTheme(Brightness.light).data : null,
         locale: const Locale('en'),
         localizationsDelegates: Localization.localizationDelegates,
@@ -386,19 +535,18 @@ class _Home {
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        home: TvLayout(
-          child: TvHomeScreen(
-            vpn: vpn,
-            servers: servers,
-            operationErrors: errors,
-            openServers: realServers ? _openRealServers : () => _open('servers'),
-            openAppVpn: () => _open('appVpn'),
-            openSettings: () => _open('settings'),
-            readProfile: () async => sections.add('file'),
-          ),
-        ),
+        home: importFiles
+            ? Navigator(
+                key: nav,
+                observers: [routes],
+                onGenerateInitialRoutes: (_, _) => [
+                  MaterialPageRoute<void>(settings: AppRoutes.tvHome.settings, builder: (_) => home),
+                ],
+              )
+            : home,
       ),
     );
+    if (importFiles) importer.attach(nav.currentContext!);
     await tester.pumpAndSettle();
   }
 
@@ -412,12 +560,13 @@ class _Home {
   Future<void> _openRealServers() async {
     await nav.currentState!.push<void>(
       MaterialPageRoute(
+        settings: AppRoutes.servers.settings,
         builder: (_) => TvLayout(
           child: TvServersScreen(
             servers: servers,
             vpn: vpn,
             operationErrors: errors,
-            readProfile: () async => sections.add('file'),
+            readProfile: readFile,
           ),
         ),
       ),
@@ -518,7 +667,14 @@ class _Servers extends ChangeNotifier implements ServersScopeController {
   @override
   bool get loading => false;
   @override
-  VoidCallback get fetchServers => () {};
+  VoidCallback get fetchServers => () {
+    final added = pending;
+    if (added == null) return;
+    items = [...items, added];
+    pending = null;
+    notifyListeners();
+  };
+  Server? pending;
   @override
   void Function({
     required String serverId,
@@ -564,4 +720,31 @@ class _Servers extends ChangeNotifier implements ServersScopeController {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ImportStore extends Fake implements ProfileImportStore {
+  _ImportStore(this.listController);
+  final _Servers listController;
+
+  @override
+  Future<List<RoutingProfile>> profiles() async => [
+    RoutingProfile(
+      id: '0',
+      data: const RoutingProfileData(
+        name: RoutingProfileName.defaultProfile(),
+        defaultMode: RoutingMode.vpn,
+        bypassRules: [],
+        vpnRules: [],
+      ),
+    ),
+  ];
+
+  @override
+  Future<ImportDecision> add(TransferPreview preview, RoutingProfile route, {String? confirmedCopy}) async {
+    listController.pending = Server(
+      id: 'imported',
+      serverData: preview.server.copyWith(routingProfileId: route.id),
+    );
+    return const ImportedServer('imported');
+  }
 }

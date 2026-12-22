@@ -139,6 +139,7 @@ class _TvServersScreenState extends State<TvServersScreen> with WidgetsBindingOb
                 onPressed: () => _open(() => _openCard(server.id)),
               ),
             TvButton(
+              key: const ValueKey('tv-import-document'),
               label: ln.tvReadProfile,
               icon: Icons.file_open_outlined,
               autofocus: servers.isEmpty,

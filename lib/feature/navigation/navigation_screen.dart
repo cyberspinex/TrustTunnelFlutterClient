@@ -14,7 +14,7 @@ import 'package:trusttunnel/feature/navigation/widgets/custom_navigation_rail.da
 import 'package:trusttunnel/feature/navigation/widgets/navigation_route_observer.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_home_screen.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
-import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_profile_import.dart';
 import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_screen.dart';
 import 'package:trusttunnel/feature/routing/routing/widgets/routing_screen.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/server_details_popup.dart';
@@ -49,6 +49,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   late final LoggingNavigatorObserver _loggingNavigatorObserver;
   late final NavigationRouteObserver _routeObserver;
 
+  TvProfileImport? _tvImport;
   String? _lastTvPackage;
   ServerData? _deepLinkData;
   PageRoute<dynamic>? _activeAppVersionRoute;
@@ -64,6 +65,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
       navigatorName: 'navigation',
     );
     _routeObserver = NavigationRouteObserver(onTopRouteChanged: _onTopRouteChanged);
+    if (widget.isAndroidTv) {
+      _tvImport = TvProfileImport(_routeObserver);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tvImport!.attach(context);
+      });
+    }
   }
 
   @override
@@ -163,6 +170,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   Widget _buildTvLayout() => TvLayout(child: _getContent());
 
   Widget _buildTvHome(BuildContext context) => TvHomeScreen(
+    primaryFocus: _tvImport!.primaryFocus,
     vpn: VpnScope.vpnControllerOf(context, listen: false),
     servers: ServersScope.controllerOf(context, listen: false),
     operationErrors: VpnScope.operationErrorsOf(context),
@@ -172,7 +180,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
       AppRoutes.appVpn,
     ),
     openSettings: () => _openTvSection(const SettingsScreen(), AppRoutes.settings),
-    readProfile: () => _readTvProfile(context),
+    readProfile: _readTvProfile,
   );
 
   Future<void> _openTvSection(Widget screen, AppRoute route) =>
@@ -183,27 +191,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
       servers: ServersScope.controllerOf(context, listen: false),
       vpn: VpnScope.vpnControllerOf(context, listen: false),
       operationErrors: VpnScope.operationErrorsOf(context),
-      readProfile: () => _readTvProfile(context),
+      readProfile: _readTvProfile,
       deepLinkData: deepLinkData,
     ),
     AppRoutes.servers,
   );
 
-  // The Android TV profile importer will use this entry point.
-  Future<void> _readTvProfile(BuildContext context) => showTvDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(context.ln.tvReadProfile),
-      content: Text(context.ln.tvReadProfilePending),
-      actions: [
-        TextButton(
-          autofocus: true,
-          onPressed: () => Navigator.pop(context),
-          child: Text(MaterialLocalizations.of(context).okButtonLabel),
-        ),
-      ],
-    ),
-  );
+  Future<void> _readTvProfile() => _tvImport!.pick(context);
 
   // TODO: Make navigator works with deeplink in right way
   // Konstantin Gorynin <k.gorynin@adguard.com>, 31 March 2026
@@ -424,6 +418,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     }
 
     _vpnOperationErrorListenable?.removeListener(_onVpnOperationError);
+    _tvImport?.dispose();
     _selectedTabNotifier.dispose();
     super.dispose();
   }

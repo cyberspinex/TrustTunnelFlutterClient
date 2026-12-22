@@ -16,6 +16,7 @@ enum _HomeAction { wait, check, reloadServers, read, chooseServer, chooseApps, c
 class TvHomeScreen extends StatefulWidget {
   const TvHomeScreen({
     super.key,
+    required this.primaryFocus,
     required this.vpn,
     required this.servers,
     required this.operationErrors,
@@ -25,6 +26,7 @@ class TvHomeScreen extends StatefulWidget {
     required this.readProfile,
   });
 
+  final FocusNode primaryFocus;
   final VpnScopeController vpn;
   final ServersScopeController servers;
   final Listenable operationErrors;
@@ -38,8 +40,9 @@ class TvHomeScreen extends StatefulWidget {
 }
 
 class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver {
-  final _focus = [
-    for (final label in ['VPN', 'Servers', 'App VPN', 'Settings']) FocusNode(debugLabel: label),
+  late final _focus = [
+    widget.primaryFocus,
+    for (final label in ['Servers', 'App VPN', 'Settings']) FocusNode(debugLabel: label),
   ];
   late final _updates = Listenable.merge([widget.vpn, widget.vpn.configurationChanges, widget.servers, _focus.first]);
   late final StreamSubscription<Object?> _events;
@@ -383,7 +386,7 @@ class _TvHomeScreenState extends State<TvHomeScreen> with WidgetsBindingObserver
     widget.operationErrors.removeListener(_onOperationError);
     unawaited(_events.cancel());
     _commandTimeout?.cancel();
-    for (final focus in _focus) {
+    for (final focus in _focus.skip(1)) {
       focus.dispose();
     }
     super.dispose();

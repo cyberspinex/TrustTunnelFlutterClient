@@ -1,0 +1,25 @@
+{
+  "format": "navqs",
+  "version": 1,
+  "name": "Тест · 01",
+  "addresses": [
+    "[2001:db8::1]:8443"
+  ],
+  "hostname": "vpn.example.invalid",
+  "has_ipv6": false,
+  "upstream_protocol": "http3",
+  "dns_upstreams": [
+    "tls://dns.example.invalid",
+    "192.0.2.3:53",
+    "tls://dns.example.invalid"
+  ],
+  "username": "demo",
+  "password": "example-only",
+  "tls_profile": "safari",
+  "custom_sni": "front.example.invalid",
+  "authentication": "prefix",
+  "client_random": "aabb/ff0f",
+  "client_random_auth_key": null,
+  "certificate": "-----BEGIN CERTIFICATE-----\r\nMIIBmTCCAT+gAwIBAgIUM8GKzBOiZ2eijnnoq0qKsfOVEOIwCgYIKoZIzj0EAwIw\r\nIjEgMB4GA1UEAwwXdHYtdGVzdC5leGFtcGxlLmludmFsaWQwHhcNMjYxMjIyMTYz\r\nODEzWhcNMjYxMjIzMTYzODEzWjAiMSAwHgYDVQQDDBd0di10ZXN0LmV4YW1wbGUu\r\naW52YWxpZDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABMV9jrit7hDenuiPm137\r\ncxdku88fzEV75Xkm3LgYSzpRGsj9gDA98xcztX/4OamTmapTYOH0BdC5qWKzHRQd\r\n9vWjUzBRMB0GA1UdDgQWBBTrb6o0l4fW4mL0vm059EAiuuB2xDAfBgNVHSMEGDAW\r\ngBTrb6o0l4fW4mL0vm059EAiuuB2xDAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49\r\nBAMCA0gAMEUCIQDlTngbQgvGm0WxsA2zb0QbKyjT9eZwn3XFx+zFJCD0gwIgc6al\r\n2L9VAUxfDN2JtCrAOMy9lQCsHdQ5d53/GgR5Nvw=\r\n-----END CERTIFICATE-----\r\n",
+  "sha256": "17185f8974fc264f27ee47c99e20b6c38068a9f0893ad20d3ac1cae13cf62400"
+}

@@ -1,0 +1,23 @@
+# Synthetic client example. Only the endpoint is portable.
+vpn_mode = "general"
+exclusions = ["ignored.invalid"]
+[endpoint]
+name = "Тест · 02"
+hostname = "vpn.example.invalid"
+addresses = [
+  "192.0.2.18:443",
+  "[2001:db8::8]:8443", # explicit choice
+]
+username = 'demo'
+password = 'example-only'
+has_ipv6 = true
+custom_sni = "front.example.invalid"
+client_random_auth_key = "aabbccdd"
+upstream_protocol = "http3"
+tls_profile = "firefox"
+dns_upstreams = ["192.0.2.3:53", "tls://dns.example.invalid"]
+skip_verification = false
+anti_dpi = false
+
+[listener.tun]
+mtu_size = 1500
