@@ -96,5 +96,14 @@
   "transferFileSaved": "Файл сохранён.",
   "transferIncompleteFile": "Не удалось сохранить файл. Он может быть неполным.",
   "transferInvalidProfile": "Не удалось экспортировать профиль. Проверьте настройки и размер файла.",
-  "transferSaveUnavailable": "Системный выбор документа недоступен."
+  "transferSaveUnavailable": "Системный выбор документа недоступен.",
+  "transferReadFile": "Прочитать из файла",
+  "transferChooseAnother": "Выбрать другой файл",
+  "transferReadUnavailable": "Системный выбор документа недоступен. Откройте сохранённый файл в файловом менеджере и выберите TrustTunnel NAVQS. Если оба способа недоступны, перенос ограничен прошивкой телевизора.",
+  "transferReadDenied": "Доступ на чтение не предоставлен.",
+  "transferReadTooLarge": "Размер файла превышает 256 КиБ.",
+  "transferReadFailed": "Не удалось прочитать файл.",
+  "transferReadInvalid": "Файл повреждён или содержит неверный профиль.",
+  "transferReadUnsupported": "Файл содержит неподдерживаемые параметры подключения.",
+  "transferReadVersion": "Версия файла не поддерживается."
 }

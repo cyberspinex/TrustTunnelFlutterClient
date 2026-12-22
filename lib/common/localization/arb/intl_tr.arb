@@ -180,5 +180,14 @@
   "transferFileSaved": "Dosya kaydedildi.",
   "transferIncompleteFile": "Dosya kaydedilemedi. Dosya eksik olabilir.",
   "transferInvalidProfile": "Profil dışa aktarılamıyor. Ayarları ve dosya boyutunu kontrol edin.",
-  "transferSaveUnavailable": "Sistem belge seçicisi kullanılamıyor."
+  "transferSaveUnavailable": "Sistem belge seçicisi kullanılamıyor.",
+  "transferReadFile": "Dosyadan oku",
+  "transferChooseAnother": "Başka dosya seç",
+  "transferReadUnavailable": "Sistem belge seçicisi kullanılamıyor. Kayıtlı dosyayı dosya yöneticisinde açıp TrustTunnel NAVQS seçeneğini seçin. İki yöntem de kullanılamıyorsa TV aygıt yazılımı bu aktarımı desteklemiyor.",
+  "transferReadDenied": "Okuma izni verilmedi.",
+  "transferReadTooLarge": "Dosya 256 KiB sınırını aşıyor.",
+  "transferReadFailed": "Dosya okunamadı.",
+  "transferReadInvalid": "Dosya bozuk veya geçersiz bir profil içeriyor.",
+  "transferReadUnsupported": "Dosya desteklenmeyen bağlantı ayarları içeriyor.",
+  "transferReadVersion": "Bu dosya sürümü desteklenmiyor."
 }

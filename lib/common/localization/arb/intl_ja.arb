@@ -64,5 +64,14 @@
   "transferFileSaved": "ファイルを保存しました。",
   "transferIncompleteFile": "ファイルを保存できませんでした。不完全な可能性があります。",
   "transferInvalidProfile": "プロファイルをエクスポートできません。設定とファイルサイズを確認してください。",
-  "transferSaveUnavailable": "システムのファイル選択画面を利用できません。"
+  "transferSaveUnavailable": "システムのファイル選択画面を利用できません。",
+  "transferReadFile": "ファイルから読み込む",
+  "transferChooseAnother": "別のファイルを選択",
+  "transferReadUnavailable": "システムのファイル選択画面を利用できません。ファイルマネージャーで保存したファイルを開き、TrustTunnel NAVQS を選択してください。どちらの方法も使えない場合、このテレビのファームウェアは転送に対応していません。",
+  "transferReadDenied": "読み取り権限がありません。",
+  "transferReadTooLarge": "ファイルが 256 KiB を超えています。",
+  "transferReadFailed": "ファイルを読み込めませんでした。",
+  "transferReadInvalid": "ファイルが破損しているか、プロファイルが無効です。",
+  "transferReadUnsupported": "未対応の接続設定が含まれています。",
+  "transferReadVersion": "このファイルバージョンには対応していません。"
 }

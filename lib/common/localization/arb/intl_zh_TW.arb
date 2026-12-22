@@ -64,5 +64,14 @@
   "transferFileSaved": "檔案已儲存。",
   "transferIncompleteFile": "無法儲存檔案。檔案可能不完整。",
   "transferInvalidProfile": "無法匯出此設定檔。請檢查設定和檔案大小。",
-  "transferSaveUnavailable": "系統文件選擇器無法使用。"
+  "transferSaveUnavailable": "系統文件選擇器無法使用。",
+  "transferReadFile": "從檔案讀取",
+  "transferChooseAnother": "選擇其他檔案",
+  "transferReadUnavailable": "系統文件選擇器不可用。請在檔案管理員中開啟已儲存的檔案，再選擇 TrustTunnel NAVQS。如果兩種方式都不可用，電視韌體不支援此傳輸。",
+  "transferReadDenied": "未授予讀取權限。",
+  "transferReadTooLarge": "檔案超過 256 KiB。",
+  "transferReadFailed": "無法讀取檔案。",
+  "transferReadInvalid": "檔案已損毀或包含無效設定檔。",
+  "transferReadUnsupported": "檔案包含不支援的連線設定。",
+  "transferReadVersion": "不支援此檔案版本。"
 }

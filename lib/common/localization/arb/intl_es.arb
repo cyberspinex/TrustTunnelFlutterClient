@@ -64,5 +64,14 @@
   "transferFileSaved": "Archivo guardado.",
   "transferIncompleteFile": "No se pudo guardar el archivo. Puede estar incompleto.",
   "transferInvalidProfile": "No se puede exportar el perfil. Comprueba los ajustes y el tamaño del archivo.",
-  "transferSaveUnavailable": "El selector de documentos del sistema no está disponible."
+  "transferSaveUnavailable": "El selector de documentos del sistema no está disponible.",
+  "transferReadFile": "Leer desde archivo",
+  "transferChooseAnother": "Elegir otro archivo",
+  "transferReadUnavailable": "El selector de documentos del sistema no está disponible. Abre el archivo guardado con un gestor de archivos y elige TrustTunnel NAVQS. Si ninguno de los métodos está disponible, el firmware del televisor no admite esta transferencia.",
+  "transferReadDenied": "No se concedió acceso de lectura.",
+  "transferReadTooLarge": "El archivo supera los 256 KiB.",
+  "transferReadFailed": "No se pudo leer el archivo.",
+  "transferReadInvalid": "El archivo está dañado o contiene un perfil no válido.",
+  "transferReadUnsupported": "El archivo contiene ajustes de conexión no compatibles.",
+  "transferReadVersion": "Esta versión del archivo no es compatible."
 }

@@ -64,5 +64,14 @@
   "transferFileSaved": "Datei gespeichert.",
   "transferIncompleteFile": "Die Datei konnte nicht gespeichert werden. Sie ist möglicherweise unvollständig.",
   "transferInvalidProfile": "Profil kann nicht exportiert werden. Prüfen Sie die Einstellungen und die Dateigröße.",
-  "transferSaveUnavailable": "Die System-Dateiauswahl ist nicht verfügbar."
+  "transferSaveUnavailable": "Die System-Dateiauswahl ist nicht verfügbar.",
+  "transferReadFile": "Aus Datei lesen",
+  "transferChooseAnother": "Andere Datei auswählen",
+  "transferReadUnavailable": "Die System-Dateiauswahl ist nicht verfügbar. Öffnen Sie die gespeicherte Datei im Dateimanager und wählen Sie TrustTunnel NAVQS. Sind beide Wege nicht verfügbar, unterstützt die TV-Firmware diese Übertragung nicht.",
+  "transferReadDenied": "Lesezugriff wurde nicht gewährt.",
+  "transferReadTooLarge": "Die Datei ist größer als 256 KiB.",
+  "transferReadFailed": "Datei konnte nicht gelesen werden.",
+  "transferReadInvalid": "Die Datei ist beschädigt oder enthält ein ungültiges Profil.",
+  "transferReadUnsupported": "Die Datei enthält nicht unterstützte Verbindungseinstellungen.",
+  "transferReadVersion": "Diese Dateiversion wird nicht unterstützt."
 }

@@ -353,5 +353,14 @@
   "transferFileSaved": "File saved.",
   "transferIncompleteFile": "Could not save the file. It may be incomplete.",
   "transferInvalidProfile": "Cannot export this profile. Check its settings and file size.",
-  "transferSaveUnavailable": "The system document picker is unavailable."
+  "transferSaveUnavailable": "The system document picker is unavailable.",
+  "transferReadFile": "Read from file",
+  "transferChooseAnother": "Choose another file",
+  "transferReadUnavailable": "The system document picker is unavailable. Open the saved file in a file manager and choose TrustTunnel NAVQS. If neither method is available, the TV firmware does not support this transfer.",
+  "transferReadDenied": "Read access was not granted.",
+  "transferReadTooLarge": "The file exceeds 256 KiB.",
+  "transferReadFailed": "Could not read the file.",
+  "transferReadInvalid": "The file is damaged or contains an invalid profile.",
+  "transferReadUnsupported": "The file contains unsupported connection settings.",
+  "transferReadVersion": "This file version is not supported."
 }

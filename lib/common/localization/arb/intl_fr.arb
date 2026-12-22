@@ -64,5 +64,14 @@
   "transferFileSaved": "Fichier enregistré.",
   "transferIncompleteFile": "Impossible d’enregistrer le fichier. Il peut être incomplet.",
   "transferInvalidProfile": "Exportation du profil impossible. Vérifiez les paramètres et la taille du fichier.",
-  "transferSaveUnavailable": "Le sélecteur de documents du système est indisponible."
+  "transferSaveUnavailable": "Le sélecteur de documents du système est indisponible.",
+  "transferReadFile": "Lire depuis un fichier",
+  "transferChooseAnother": "Choisir un autre fichier",
+  "transferReadUnavailable": "Le sélecteur de documents du système est indisponible. Ouvrez le fichier enregistré dans un gestionnaire de fichiers et choisissez TrustTunnel NAVQS. Si aucune des deux méthodes ne fonctionne, le micrologiciel du téléviseur ne permet pas ce transfert.",
+  "transferReadDenied": "L’accès en lecture a été refusé.",
+  "transferReadTooLarge": "Le fichier dépasse 256 Kio.",
+  "transferReadFailed": "Impossible de lire le fichier.",
+  "transferReadInvalid": "Le fichier est endommagé ou contient un profil non valide.",
+  "transferReadUnsupported": "Le fichier contient des paramètres de connexion non pris en charge.",
+  "transferReadVersion": "Cette version de fichier n’est pas prise en charge."
 }
