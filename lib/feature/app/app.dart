@@ -8,11 +8,13 @@ import 'package:trusttunnel/common/logging/observers/logging_navigator_observer.
 import 'package:trusttunnel/feature/app/widgets/app_system_actions_handler.dart';
 import 'package:trusttunnel/feature/app/widgets/app_system_ui_shell.dart';
 import 'package:trusttunnel/feature/navigation/navigation_screen.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
 
 class App extends StatefulWidget {
-  const App({super.key, this.home = const NavigationScreen()});
+  const App({super.key, this.home = const NavigationScreen(), this.isAndroidTv = false});
 
   final Widget home;
+  final bool isAndroidTv;
 
   @override
   State<App> createState() => _AppState();
@@ -47,7 +49,7 @@ class _AppState extends State<App> {
     darkTheme: _isAndroid ? context.dependencyFactory.darkThemeData : null,
     themeMode: mode,
     builder: (context, child) {
-      final content = AppSystemActionsHandler(child: child!);
+      final content = AppSystemActionsHandler(child: widget.isAndroidTv ? TvRemote(child: child!) : child!);
       if (!_isAndroid) return content;
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).appBarTheme.systemOverlayStyle!,

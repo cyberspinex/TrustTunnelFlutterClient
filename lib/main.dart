@@ -61,7 +61,10 @@ Future<void> main() async {
                       child: AppVersionAndUpdatingScope(
                         child: AutoConnectOnLaunchSettingsScope(
                           child: DeepLinkScope(
-                            child: App(home: NavigationScreen(isAndroidTv: isAndroidTv)),
+                            child: App(
+                              isAndroidTv: isAndroidTv,
+                              home: NavigationScreen(isAndroidTv: isAndroidTv),
+                            ),
                           ),
                         ),
                       ),

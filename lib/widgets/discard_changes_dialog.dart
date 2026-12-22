@@ -6,10 +6,12 @@ import 'package:trusttunnel/widgets/custom_alert_dialog.dart';
 
 class DiscardChangesDialog extends StatelessWidget {
   final VoidCallback onDiscardPressed;
+  final bool autofocusCancel;
 
   const DiscardChangesDialog({
     super.key,
     required this.onDiscardPressed,
+    this.autofocusCancel = false,
   });
 
   @override
@@ -19,6 +21,7 @@ class DiscardChangesDialog extends StatelessWidget {
     content: Text(context.ln.discardChangesDialogDescription),
     actionsBuilder: (spacing) => [
       TextButton(
+        autofocus: autofocusCancel,
         onPressed: context.pop,
         child: Text(context.ln.cancel),
       ),

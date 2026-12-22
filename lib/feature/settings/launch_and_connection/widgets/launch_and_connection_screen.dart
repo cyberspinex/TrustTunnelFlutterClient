@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:trusttunnel/common/extensions/context_extensions.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope_aspect.dart';
 import 'package:trusttunnel/feature/settings/launch_and_connection/widgets/scope/launch_and_connection_scope.dart';
@@ -52,28 +53,30 @@ class _LaunchAndConnectionScreenState extends State<LaunchAndConnectionScreen> {
       ),
       body: ListView(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              context.ln.launch,
-              style: context.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w700,
+          if (!TvLayout.contains(context)) ...[
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                context.ln.launch,
+                style: context.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ),
-          CustomSwitchTile(
-            title: context.ln.launchAppAtSystemLogin,
-            value: _isLaunchAtLoginEnabled,
-            onChanged: _isLaunchAtLoginLoading ? null : _setLaunchAtSystemLogin,
-          ),
-          CustomSwitchTile(
-            title: context.ln.openHomeScreenAutomatically,
-            value: _isOpenMainWindowOnLoginEnabled,
-            onChanged: _isLaunchAtLoginEnabled && !_isOpenMainWindowOnLoginLoading
-                ? _setOpenHomeScreenAutomatically
-                : null,
-          ),
-          const Divider(),
+            CustomSwitchTile(
+              title: context.ln.launchAppAtSystemLogin,
+              value: _isLaunchAtLoginEnabled,
+              onChanged: _isLaunchAtLoginLoading ? null : _setLaunchAtSystemLogin,
+            ),
+            CustomSwitchTile(
+              title: context.ln.openHomeScreenAutomatically,
+              value: _isOpenMainWindowOnLoginEnabled,
+              onChanged: _isLaunchAtLoginEnabled && !_isOpenMainWindowOnLoginLoading
+                  ? _setOpenHomeScreenAutomatically
+                  : null,
+            ),
+            const Divider(),
+          ],
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(

@@ -9,9 +9,11 @@ import 'package:trusttunnel/feature/settings/launch_and_connection/widgets/scope
 
 class LaunchAndConnectionScope extends StatefulWidget {
   final Widget child;
+  final bool includeDesktopSettings;
 
   const LaunchAndConnectionScope({
     required this.child,
+    this.includeDesktopSettings = true,
     super.key,
   });
 
@@ -37,7 +39,7 @@ class _LaunchAndConnectionScopeState extends State<LaunchAndConnectionScope> {
 
   /// The login item can be changed in System Settings while the app is running,
   /// so the actual state is re-read when the app comes back to the foreground.
-  late final AppLifecycleListener _appLifecycleListener;
+  AppLifecycleListener? _appLifecycleListener;
 
   @override
   void initState() {
@@ -62,13 +64,13 @@ class _LaunchAndConnectionScopeState extends State<LaunchAndConnectionScope> {
       ],
     )..addListener(_showErrorSnackBarIfNeeded);
 
-    _launchAtLoginController.fetch();
-    _openMainWindowOnLoginController.fetch();
     _autoConnectOnLaunchSettingsController.fetch();
 
-    _appLifecycleListener = AppLifecycleListener(
-      onResume: _launchAtLoginController.fetch,
-    );
+    if (widget.includeDesktopSettings) {
+      _launchAtLoginController.fetch();
+      _openMainWindowOnLoginController.fetch();
+      _appLifecycleListener = AppLifecycleListener(onResume: _launchAtLoginController.fetch);
+    }
   }
 
   @override
@@ -139,7 +141,7 @@ class _LaunchAndConnectionScopeState extends State<LaunchAndConnectionScope> {
 
   @override
   void dispose() {
-    _appLifecycleListener.dispose();
+    _appLifecycleListener?.dispose();
     _autoConnectOnLaunchSettingsController.dispose();
     _openMainWindowOnLoginController.dispose();
     _launchAtLoginController.dispose();

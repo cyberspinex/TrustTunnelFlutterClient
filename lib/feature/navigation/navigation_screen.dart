@@ -40,6 +40,7 @@ class NavigationScreen extends StatefulWidget {
 class _NavigationScreenState extends State<NavigationScreen> {
   bool _openingAppVersion = false;
   final ValueNotifier<int> _selectedTabNotifier = ValueNotifier(0);
+  final ValueNotifier<bool> _tvSubroute = ValueNotifier(false);
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final LoggingNavigatorObserver _loggingNavigatorObserver;
   late final NavigationRouteObserver _routeObserver;
@@ -152,27 +153,34 @@ class _NavigationScreenState extends State<NavigationScreen> {
       primary: false,
       body: _getContent(),
       bottomNavigationBar: ValueListenableBuilder(
-        valueListenable: _selectedTabNotifier,
-        builder: (context, selected, _) {
-          final destinations = [
-            (context.ln.servers, Icons.dns_outlined),
-            (context.ln.routing, Icons.alt_route),
-            (context.ln.settings, Icons.settings_outlined),
-          ];
-          return Row(
-            children: [
-              for (final (index, (label, icon)) in destinations.indexed)
-                Expanded(
-                  child: TvButton(
-                    label: label,
-                    icon: icon,
-                    selected: index == selected,
-                    onPressed: () => _onDestinationSelected(index),
+        valueListenable: _tvSubroute,
+        builder: (_, subroute, navigationBar) => Offstage(
+          offstage: subroute,
+          child: ExcludeFocus(excluding: subroute, child: navigationBar!),
+        ),
+        child: ValueListenableBuilder(
+          valueListenable: _selectedTabNotifier,
+          builder: (context, selected, _) {
+            final destinations = [
+              (context.ln.servers, Icons.dns_outlined),
+              (context.ln.routing, Icons.alt_route),
+              (context.ln.settings, Icons.settings_outlined),
+            ];
+            return Row(
+              children: [
+                for (final (index, (label, icon)) in destinations.indexed)
+                  Expanded(
+                    child: TvButton(
+                      label: label,
+                      icon: icon,
+                      selected: index == selected,
+                      onPressed: () => _onDestinationSelected(index),
+                    ),
                   ),
-                ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     ),
   );
@@ -201,28 +209,38 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   Widget _getContent() => ScaffoldMessenger(
     child: AppUpdateNotificationListener(
+      allowDismissAction: !widget.isAndroidTv,
       child: Scaffold(
         backgroundColor: context.colors.backgroundSystem,
         body: NavigatorPopHandler(
           onPopWithResult: (_) => _navigatorKey.currentState!.maybePop(),
-          child: Navigator(
-            key: _navigatorKey,
-            observers: [
-              _loggingNavigatorObserver,
-              _routeObserver,
-            ],
-            onGenerateInitialRoutes: (_, _) => [
-              PageRouteBuilder(
-                settings: AppRoutes.servers.settings,
-                pageBuilder: (
-                  context,
-                  animation,
-                  secondaryAnimation,
-                ) => const ServersScreen(),
-                transitionDuration: Duration.zero,
-                reverseTransitionDuration: Duration.zero,
-              ),
-            ],
+          child: NotificationListener<NavigationNotification>(
+            onNotification: (notification) {
+              if (widget.isAndroidTv) _tvSubroute.value = notification.canHandlePop;
+              return false;
+            },
+            child: Navigator(
+              key: _navigatorKey,
+              routeDirectionalTraversalEdgeBehavior: widget.isAndroidTv
+                  ? TraversalEdgeBehavior.parentScope
+                  : TraversalEdgeBehavior.stop,
+              observers: [
+                _loggingNavigatorObserver,
+                _routeObserver,
+              ],
+              onGenerateInitialRoutes: (_, _) => [
+                PageRouteBuilder(
+                  settings: AppRoutes.servers.settings,
+                  pageBuilder: (
+                    context,
+                    animation,
+                    secondaryAnimation,
+                  ) => const ServersScreen(),
+                  transitionDuration: Duration.zero,
+                  reverseTransitionDuration: Duration.zero,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -388,6 +406,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
     _vpnOperationErrorListenable?.removeListener(_onVpnOperationError);
     _selectedTabNotifier.dispose();
+    _tvSubroute.dispose();
     super.dispose();
   }
 }

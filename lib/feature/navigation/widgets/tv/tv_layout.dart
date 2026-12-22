@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
 
 /// Spacing and typography for routes hosted by the Android TV navigator.
 class TvLayout extends StatelessWidget {
@@ -6,7 +7,8 @@ class TvLayout extends StatelessWidget {
 
   final Widget child;
 
-  static bool contains(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_TvLayoutScope>() != null;
+  static bool contains(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_TvLayoutScope>() != null || TvRemote.isActive(context);
 
   static bool isCompact(BuildContext context) {
     final size = MediaQuery.sizeOf(context);

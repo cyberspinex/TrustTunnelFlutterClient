@@ -5,6 +5,8 @@ import 'package:trusttunnel/common/extensions/context_extensions.dart';
 import 'package:trusttunnel/common/localization/localization.dart';
 import 'package:trusttunnel/common/router/app_routes.dart';
 import 'package:trusttunnel/common/utils/url_utils.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
+import 'package:trusttunnel/feature/routing/routing/widgets/routing_screen.dart';
 import 'package:trusttunnel/feature/settings/app_logging/widgets/app_logging_screen.dart';
 import 'package:trusttunnel/feature/settings/app_version_and_updating/widgets/app_version_screen.dart';
 import 'package:trusttunnel/feature/settings/excluded_routes/widgets/excluded_routes_screen.dart';
@@ -38,7 +40,14 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 if (defaultTargetPlatform == TargetPlatform.android)
                   ThemeSettingsTile(preference: context.dependencyFactory.themePreference),
-                if (defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.windows)
+                if (TvLayout.contains(context))
+                  CustomArrowListTile(
+                    title: context.ln.routing,
+                    onTap: () => context.push(const RoutingScreen(showBack: true)),
+                  ),
+                if (TvLayout.contains(context) ||
+                    defaultTargetPlatform == TargetPlatform.macOS ||
+                    defaultTargetPlatform == TargetPlatform.windows)
                   CustomArrowListTile(
                     title: context.ln.launchAndConnection,
                     onTap: () => _pushLaunchAndConnectionScreen(context),
@@ -80,8 +89,9 @@ class SettingsScreen extends StatelessWidget {
   );
 
   void _pushLaunchAndConnectionScreen(BuildContext context) => context.push(
-    const LaunchAndConnectionScope(
-      child: LaunchAndConnectionScreen(),
+    LaunchAndConnectionScope(
+      includeDesktopSettings: !TvLayout.contains(context),
+      child: const LaunchAndConnectionScreen(),
     ),
   );
 

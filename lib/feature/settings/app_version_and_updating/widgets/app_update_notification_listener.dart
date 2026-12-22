@@ -7,9 +7,11 @@ import 'package:trusttunnel/widgets/custom_snack_bar.dart';
 
 class AppUpdateNotificationListener extends StatefulWidget {
   final Widget child;
+  final bool allowDismissAction;
 
   const AppUpdateNotificationListener({
     required this.child,
+    this.allowDismissAction = true,
     super.key,
   });
 
@@ -64,7 +66,7 @@ class _AppUpdateNotificationListenerState extends State<AppUpdateNotificationLis
       ..showSnackBar(
         CustomSnackBar(
           content: Text(context.ln.updatedToVersion(updatedVersion)),
-          showCloseIcon: true,
+          showCloseIcon: widget.allowDismissAction,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
         ),

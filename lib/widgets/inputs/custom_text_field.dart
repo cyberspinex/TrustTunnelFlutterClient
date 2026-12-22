@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:trusttunnel/common/assets/asset_icons.dart';
 import 'package:trusttunnel/common/extensions/context_extensions.dart';
 import 'package:trusttunnel/common/extensions/theme_extensions.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_text_input.dart';
 import 'package:trusttunnel/widgets/custom_icon.dart';
 
 class CustomTextField extends StatefulWidget {
@@ -154,49 +156,62 @@ class _CustomTextFieldState extends State<CustomTextField> {
       );
     }
 
+    final tv = TvLayout.contains(context);
+    _focusNode.directionalTraversalEdgeBehavior = tv ? TraversalEdgeBehavior.parentScope : TraversalEdgeBehavior.stop;
+    Widget buildField(BuildContext context, {FocusNode? editorFocus, bool canEdit = true, VoidCallback? onTap}) =>
+        ListenableBuilder(
+          listenable: _focusNode,
+          builder: (context, child) => TextFormField(
+            controller: _controller,
+            focusNode: editorFocus,
+            canRequestFocus: canEdit && !(tv && widget.readOnly),
+            onTap: onTap,
+            enabled: widget.enabled,
+            readOnly: widget.readOnly,
+            scrollController: _scrollController,
+            obscureText: widget.obscureText,
+            cursorWidth: 1,
+            autofocus: !tv && widget.autofocus,
+            cursorHeight: context.textTheme.bodyLarge?.fontSize,
+            textAlignVertical: TextAlignVertical.center,
+            inputFormatters: widget.inputFormatters,
+            autovalidateMode: AutovalidateMode.always,
+            onChanged: widget.onChanged,
+            minLines: widget.minLines,
+            maxLines: widget.maxLines,
+            maxLength: _focusNode.hasFocus ? widget.maxLength : null,
+            keyboardType: widget.keyboardType,
+            validator: widget.validator,
+            spellCheckConfiguration: spellCheckConfig,
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              maintainHintSize: widget.maintainHintSize,
+              helperText: widget.helper,
+              labelText: widget.label,
+              errorText: widget.error,
+              counter: widget.counter,
+              errorMaxLines: 3,
+              suffixIcon: suffixIcon,
+              helperMaxLines: 3,
+            ),
+          ),
+        );
+
     return FocusScope(
       node: _focusNode,
       skipTraversal: !widget.enabled,
       onFocusChange: _scrollToStartOnFocusLost,
-      child: ListenableBuilder(
-        listenable: _focusNode,
-        builder: (context, child) => TextFormField(
-          controller: _controller,
-          enabled: widget.enabled,
-          readOnly: widget.readOnly,
-          scrollController: _scrollController,
-          obscureText: widget.obscureText,
-          cursorWidth: 1,
-          autofocus: widget.autofocus,
-          cursorHeight: context.textTheme.bodyLarge?.fontSize,
-          textAlignVertical: TextAlignVertical.center,
-          inputFormatters: widget.inputFormatters,
-          autovalidateMode: AutovalidateMode.always,
-          onChanged: widget.onChanged,
-          minLines: widget.minLines,
-          maxLines: widget.maxLines,
-          maxLength: _focusNode.hasFocus ? widget.maxLength : null,
-          keyboardType: widget.keyboardType,
-          validator: widget.validator,
-          spellCheckConfiguration: spellCheckConfig,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            maintainHintSize: widget.maintainHintSize,
-            helperText: widget.helper,
-            labelText: widget.label,
-            errorText: widget.error,
-            counter: widget.counter,
-            errorMaxLines: 3,
-            suffixIcon: suffixIcon,
-            helperMaxLines: 3,
-          ),
-        ),
-      ),
+      child: tv && widget.enabled && !widget.readOnly
+          ? TvTextInput(
+              builder: (context, node, editing, edit) =>
+                  buildField(context, editorFocus: node, canEdit: editing, onTap: edit),
+            )
+          : buildField(context),
     );
   }
 
   void _scrollToStartOnFocusLost(bool hasFocus) {
-    if (!hasFocus) {
+    if (!hasFocus && _scrollController.hasClients) {
       _scrollController.jumpTo(0);
     }
   }

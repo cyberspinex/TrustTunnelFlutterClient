@@ -3,7 +3,9 @@ import 'package:trusttunnel/feature/routing/routing/widgets/routing_screen_view.
 import 'package:trusttunnel/feature/routing/routing/widgets/scope/routing_scope.dart';
 
 class RoutingScreen extends StatefulWidget {
-  const RoutingScreen({super.key});
+  const RoutingScreen({super.key, this.showBack = false});
+
+  final bool showBack;
 
   @override
   State<RoutingScreen> createState() => _RoutingScreenState();
@@ -19,5 +21,5 @@ class _RoutingScreenState extends State<RoutingScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => const RoutingScreenView();
+  Widget build(BuildContext context) => RoutingScreenView(showBack: widget.showBack);
 }

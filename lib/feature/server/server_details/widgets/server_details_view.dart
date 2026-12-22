@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:trusttunnel/common/extensions/context_extensions.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/scope/server_details_scope.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/scope/server_details_scope_aspect.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/server_details_form.dart';
@@ -18,6 +20,7 @@ class ServerDetailsView extends StatefulWidget {
 
 class _ServerDetailsViewState extends State<ServerDetailsView> {
   late bool hasChanges;
+  bool _confirmingDiscard = false;
   @override
   void initState() {
     super.initState();
@@ -43,17 +46,26 @@ class _ServerDetailsViewState extends State<ServerDetailsView> {
     ),
   );
 
-  void _showNotSavedChangesWarning(BuildContext context) {
+  Future<void> _showNotSavedChangesWarning(BuildContext context) async {
+    if (_confirmingDiscard) return;
     final parentScaffoldMessenger = ScaffoldMessenger.maybeOf(context);
-
-    showDialog(
-      context: context,
-      builder: (innerContext) => ScaffoldMessengerProvider(
-        value: parentScaffoldMessenger ?? ScaffoldMessenger.of(innerContext),
-        child: DiscardChangesDialog(
-          onDiscardPressed: context.pop,
-        ),
+    final tv = TvLayout.contains(context);
+    Widget buildDialog(BuildContext innerContext) => ScaffoldMessengerProvider(
+      value: parentScaffoldMessenger ?? ScaffoldMessenger.of(innerContext),
+      child: DiscardChangesDialog(
+        autofocusCancel: tv,
+        onDiscardPressed: context.pop,
       ),
     );
+    _confirmingDiscard = true;
+    try {
+      if (tv) {
+        await showTvDialog<void>(context: context, builder: buildDialog);
+      } else {
+        await showDialog<void>(context: context, builder: buildDialog);
+      }
+    } finally {
+      _confirmingDiscard = false;
+    }
   }
 }
