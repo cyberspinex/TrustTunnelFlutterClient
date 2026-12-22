@@ -21,12 +21,14 @@ class ServerDetailsScope extends StatefulWidget {
   final Widget child;
   final ServerData? initialData;
   final String? serverId;
+  final bool exactDraft;
 
   /// {@macro products_scope_template}
   const ServerDetailsScope({
     required this.child,
     required this.serverId,
     this.initialData,
+    this.exactDraft = false,
     super.key,
   });
 
@@ -54,6 +56,7 @@ class _ServerDetailsScopeState extends State<ServerDetailsScope> {
       repository: repositoryFactory.serverRepository,
       detailsService: ServerDetailsServiceImpl(),
       serverId: widget.serverId,
+      exactDraft: widget.exactDraft,
       initialState: ServerDetailsState.initial(
         data:
             widget.initialData ??
@@ -75,8 +78,12 @@ class _ServerDetailsScopeState extends State<ServerDetailsScope> {
       submit: _controller.submit,
       editing: widget.serverId != null,
       id: widget.serverId,
+      exactDraft: widget.exactDraft,
       pickPemCertificate: _controller.pickPemCertificate,
       clearPemCertificate: _controller.clearPemCertificate,
+      updateTvDraft: _controller.updateTvDraft,
+      saveTv: _controller.saveTv,
+      changeCertificate: _controller.changeCertificate,
       child: widget.child,
     ),
   );
@@ -95,6 +102,7 @@ class _InheritedServerDetailsScope extends InheritedModel<ServerDetailsScopeAspe
 
   @override
   final String? id;
+  final bool exactDraft;
 
   @override
   final DataChangedCallback changeData;
@@ -114,6 +122,13 @@ class _InheritedServerDetailsScope extends InheritedModel<ServerDetailsScopeAspe
   @override
   final void Function(ValueChanged<String> onSaved) submit;
 
+  @override
+  final void Function(ServerData Function(ServerData)) updateTvDraft;
+  @override
+  final TvSaveCallback saveTv;
+  @override
+  final Future<bool> Function({required bool pickFile}) changeCertificate;
+
   final ServerDetailsState _state;
 
   const _InheritedServerDetailsScope({
@@ -124,8 +139,12 @@ class _InheritedServerDetailsScope extends InheritedModel<ServerDetailsScopeAspe
     required this.submit,
     required this.editing,
     required this.id,
+    required this.exactDraft,
     required this.pickPemCertificate,
     required this.clearPemCertificate,
+    required this.updateTvDraft,
+    required this.saveTv,
+    required this.changeCertificate,
     required super.child,
   });
 
@@ -195,7 +214,7 @@ class _InheritedServerDetailsScope extends InheritedModel<ServerDetailsScopeAspe
   PresentationException? get error => _state.error;
 
   @override
-  bool get loading => _state.loading || routingProfiles.isEmpty;
+  bool get loading => _state.isInitial || _state.loading || (!exactDraft && routingProfiles.isEmpty);
 
   @override
   bool get hasChanges => _state.data != _state.initialData;

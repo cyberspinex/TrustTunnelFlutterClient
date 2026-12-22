@@ -83,5 +83,18 @@
   "tvServerStateChanged": "VPN の状態が変わりました。確認してからやり直してください。",
   "tvStopBeforeDelete": "サーバーを削除する前に、この VPN セッションを切断してください。",
   "tvSwitchServer": "{serverName} に切り替える",
-  "tvSwitchServerPrompt": "{serverName} への VPN 接続は中断されます。"
+  "tvSwitchServerPrompt": "{serverName} への VPN 接続は中断されます。",
+  "tvServerPort": "ポート",
+  "tvPortError": "1～65535 のポートを入力してください。",
+  "tvPortHint": "空欄の場合はポート 443 を使用します。",
+  "tvSaveAndReconnect": "保存して再接続",
+  "tvSaveCopy": "コピーを保存",
+  "tvActiveEditPrompt": "保存すると、再接続が完了するまで VPN 接続は中断されます。",
+  "tvRoutingProfileUnavailable": "利用可能なルーティングプロファイルを選択してください。",
+  "tvEditedProfileChanged": "プロファイルが変更または削除されました。置き換える前に開き直してください。",
+  "tvEnabled": "オン",
+  "tvDisabled": "オフ",
+  "tvProtocolHint": "サーバーが対応しているプロトコルを選択してください。",
+  "tvChooseCertificate": "証明書ファイルを選択",
+  "tvCertificateReadError": "証明書ファイルを読み込めませんでした。"
 }

@@ -83,5 +83,18 @@
   "tvServerStateChanged": "VPN 狀態已變更。請檢查後再試一次。",
   "tvStopBeforeDelete": "刪除伺服器前，請先中斷此 VPN 工作階段。",
   "tvSwitchServer": "切換至 {serverName}",
-  "tvSwitchServerPrompt": "與 {serverName} 的 VPN 連線將中斷。"
+  "tvSwitchServerPrompt": "與 {serverName} 的 VPN 連線將中斷。",
+  "tvServerPort": "連接埠",
+  "tvPortError": "請輸入 1 至 65535 之間的連接埠。",
+  "tvPortHint": "留空時使用連接埠 443。",
+  "tvSaveAndReconnect": "儲存並重新連線",
+  "tvSaveCopy": "儲存副本",
+  "tvActiveEditPrompt": "儲存後，目前的 VPN 連線將中斷，直到重新連線。",
+  "tvRoutingProfileUnavailable": "請選擇可用的路由設定檔。",
+  "tvEditedProfileChanged": "此設定檔已修改或刪除。請重新開啟後再取代。",
+  "tvEnabled": "開啟",
+  "tvDisabled": "關閉",
+  "tvProtocolHint": "請選擇伺服器支援的通訊協定。",
+  "tvChooseCertificate": "選擇憑證檔案",
+  "tvCertificateReadError": "無法讀取憑證檔案。"
 }

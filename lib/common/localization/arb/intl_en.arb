@@ -386,5 +386,18 @@
         "type": "String"
       }
     }
-  }
+  },
+  "tvServerPort": "Port",
+  "tvPortError": "Enter a port from 1 to 65535.",
+  "tvPortHint": "Leave empty to use port 443.",
+  "tvSaveAndReconnect": "Save and reconnect",
+  "tvSaveCopy": "Save a copy",
+  "tvActiveEditPrompt": "Saving interrupts the current VPN connection while it reconnects.",
+  "tvRoutingProfileUnavailable": "Choose an available routing profile.",
+  "tvEditedProfileChanged": "This profile changed or was removed. Reopen it before replacing it.",
+  "tvEnabled": "On",
+  "tvDisabled": "Off",
+  "tvProtocolHint": "Choose a protocol supported by your server.",
+  "tvChooseCertificate": "Choose certificate file",
+  "tvCertificateReadError": "Could not read the certificate file."
 }

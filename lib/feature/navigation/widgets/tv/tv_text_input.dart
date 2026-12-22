@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 
 /// Traversal highlights a field. OK hands focus to its editable text and IME.
 class TvTextInput extends StatefulWidget {
-  const TvTextInput({super.key, required this.builder});
+  const TvTextInput({super.key, required this.builder, this.autofocus = false});
 
   final Widget Function(BuildContext, FocusNode, bool, VoidCallback) builder;
+  final bool autofocus;
 
   @override
   State<TvTextInput> createState() => _TvTextInputState();
@@ -65,6 +66,7 @@ class _TvTextInputState extends State<TvTextInput> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Focus(
     focusNode: _fieldFocus,
+    autofocus: widget.autofocus,
     onKeyEvent: (_, event) {
       final key = event.logicalKey;
       if (!_editing &&

@@ -199,5 +199,18 @@
   "tvServerStateChanged": "VPN durumu değişti. Durumu kontrol edip yeniden deneyin.",
   "tvStopBeforeDelete": "Sunucuyu silmeden önce bu VPN oturumunun bağlantısını kesin.",
   "tvSwitchServer": "{serverName} sunucusuna geç",
-  "tvSwitchServerPrompt": "{serverName} sunucusuna olan VPN bağlantısı kesilecek."
+  "tvSwitchServerPrompt": "{serverName} sunucusuna olan VPN bağlantısı kesilecek.",
+  "tvServerPort": "Bağlantı noktası",
+  "tvPortError": "1 ile 65535 arasında bir bağlantı noktası girin.",
+  "tvPortHint": "443 numaralı bağlantı noktasını kullanmak için boş bırakın.",
+  "tvSaveAndReconnect": "Kaydet ve yeniden bağlan",
+  "tvSaveCopy": "Kopyasını kaydet",
+  "tvActiveEditPrompt": "Kaydettiğinizde VPN bağlantısı yeniden kurulana kadar kesilir.",
+  "tvRoutingProfileUnavailable": "Kullanılabilir bir yönlendirme profili seçin.",
+  "tvEditedProfileChanged": "Bu profil değiştirildi veya silindi. Üzerine yazmadan önce yeniden açın.",
+  "tvEnabled": "Açık",
+  "tvDisabled": "Kapalı",
+  "tvProtocolHint": "Sunucunuzun desteklediği bir protokol seçin.",
+  "tvChooseCertificate": "Sertifika dosyası seç",
+  "tvCertificateReadError": "Sertifika dosyası okunamadı."
 }

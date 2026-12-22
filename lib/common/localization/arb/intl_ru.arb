@@ -115,5 +115,18 @@
   "tvServerStateChanged": "Состояние VPN изменилось. Проверьте его и повторите действие.",
   "tvStopBeforeDelete": "Отключите эту сессию VPN перед удалением сервера.",
   "tvSwitchServer": "Переключиться на {serverName}",
-  "tvSwitchServerPrompt": "Подключение VPN к серверу {serverName} будет прервано."
+  "tvSwitchServerPrompt": "Подключение VPN к серверу {serverName} будет прервано.",
+  "tvServerPort": "Порт",
+  "tvPortError": "Введите порт от 1 до 65535.",
+  "tvPortHint": "Пустое поле означает порт 443.",
+  "tvSaveAndReconnect": "Сохранить и переподключить",
+  "tvSaveCopy": "Сохранить копию",
+  "tvActiveEditPrompt": "При сохранении текущее подключение VPN прервётся на время переподключения.",
+  "tvRoutingProfileUnavailable": "Выберите доступный профиль маршрутизации.",
+  "tvEditedProfileChanged": "Профиль изменён или удалён. Откройте его заново перед сохранением.",
+  "tvEnabled": "Включено",
+  "tvDisabled": "Выключено",
+  "tvProtocolHint": "Выберите протокол, который поддерживает ваш сервер.",
+  "tvChooseCertificate": "Выбрать файл сертификата",
+  "tvCertificateReadError": "Не удалось прочитать файл сертификата."
 }

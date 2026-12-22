@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show Listenable;
+import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/feature/vpn/models/vpn_exit_mode.dart';
 
@@ -18,6 +19,7 @@ abstract interface class VpnScopeController implements Listenable {
   Listenable get configurationChanges;
   bool get isConfigurationLoading;
   bool canStartUsing(String serverId);
+  Future<void> approveActiveProfileEdit(String serverId, ServerData data);
 
   /// Attempts a connection regardless of whether the saved configuration changed.
   /// Launch requests yield to manual commands received before or during loading.

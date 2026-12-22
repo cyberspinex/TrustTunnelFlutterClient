@@ -53,6 +53,7 @@ sealed class ServerDetailsState {
   PresentationException? get error => this is _ErrorServerDetailState ? (this as _ErrorServerDetailState).error : null;
 
   bool get loading => this is _LoadingServerDetailState;
+  bool get isInitial => this is _InitialServerDetailsState;
 
   @override
   int get hashCode => Object.hashAll([

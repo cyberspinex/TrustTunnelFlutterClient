@@ -44,11 +44,8 @@ class ServerData {
   final List<String> dnsServers;
 
   /// Old profiles can contain padding and empty DNS rows between addresses.
-  List<String> get normalizedDnsServers => dnsServers
-      .map((address) => address.trim())
-      .where((address) => address.isNotEmpty)
-      .toSet()
-      .toList();
+  List<String> get normalizedDnsServers =>
+      dnsServers.map((address) => address.trim()).where((address) => address.isNotEmpty).toSet().toList();
 
   /// Routing profile applied when connecting to this server.
   final String routingProfileId;
@@ -141,9 +138,8 @@ class ServerData {
       'routingProfile: $routingProfileId, '
       'selected: $selected,'
       'ipv6: $ipv6,'
-      'tlsPrefix: $tlsPrefix,'
       'tlsAuthenticationType: $tlsAuthenticationType,'
-      'certificate: $certificate,'
+      'hasCertificate: ${certificate != null},'
       ')';
 
   @override

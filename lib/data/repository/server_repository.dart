@@ -17,6 +17,12 @@ abstract class ServerRepository {
 
   Future<void> setNewServer({required String id, required ServerData request});
 
+  Future<bool> replaceServerIfUnchanged({
+    required String id,
+    required ServerData expected,
+    required ServerData request,
+  });
+
   Future<Certificate?> pickCertificate();
 
   Future<void> removeServer({required String serverId});
@@ -50,6 +56,13 @@ class ServerRepositoryImpl implements ServerRepository {
   @override
   Future<void> setNewServer({required String id, required ServerData request}) =>
       _serverDataSource.setNewServer(id: id, request: request);
+
+  @override
+  Future<bool> replaceServerIfUnchanged({
+    required String id,
+    required ServerData expected,
+    required ServerData request,
+  }) => _serverDataSource.replaceServerIfUnchanged(id: id, expected: expected, request: request);
 
   @override
   Future<void> setSelectedServerId({required String? id}) => _serverDataSource.setSelectedServerId(id: id);

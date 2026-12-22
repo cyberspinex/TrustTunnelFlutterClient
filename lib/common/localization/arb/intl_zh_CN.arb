@@ -83,5 +83,18 @@
   "tvServerStateChanged": "VPN 状态已更改。请检查后重试。",
   "tvStopBeforeDelete": "删除服务器前，请先断开此 VPN 会话。",
   "tvSwitchServer": "切换到 {serverName}",
-  "tvSwitchServerPrompt": "与 {serverName} 的 VPN 连接将中断。"
+  "tvSwitchServerPrompt": "与 {serverName} 的 VPN 连接将中断。",
+  "tvServerPort": "端口",
+  "tvPortError": "请输入 1 至 65535 之间的端口。",
+  "tvPortHint": "留空时使用端口 443。",
+  "tvSaveAndReconnect": "保存并重新连接",
+  "tvSaveCopy": "保存副本",
+  "tvActiveEditPrompt": "保存后，当前 VPN 连接将中断，直至重新连接。",
+  "tvRoutingProfileUnavailable": "请选择可用的路由配置。",
+  "tvEditedProfileChanged": "此配置已更改或删除。请重新打开后再替换。",
+  "tvEnabled": "开启",
+  "tvDisabled": "关闭",
+  "tvProtocolHint": "请选择服务器支持的协议。",
+  "tvChooseCertificate": "选择证书文件",
+  "tvCertificateReadError": "无法读取证书文件。"
 }

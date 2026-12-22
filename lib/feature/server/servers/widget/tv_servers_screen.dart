@@ -12,6 +12,7 @@ import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_home_status.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_vpn_session.dart';
 import 'package:trusttunnel/feature/routing/app_vpn/app_vpn_platform.dart';
 import 'package:trusttunnel/feature/server/server_details/widgets/server_details_popup.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope_controller.dart';
@@ -114,7 +115,7 @@ class _TvServersScreenState extends State<TvServersScreen> with WidgetsBindingOb
     builder: (context, _) {
       final ln = context.ln;
       final servers = widget.servers.servers;
-      final session = _Session(_status.value, widget.vpn, servers);
+      final session = TvVpnSession(_status.value, widget.vpn, servers);
       return Scaffold(
         appBar: CustomAppBar(title: ln.servers, leadingIconType: AppBarLeadingIconType.back),
         body: ListView(
@@ -159,33 +160,7 @@ class _TvServersScreenState extends State<TvServersScreen> with WidgetsBindingOb
   }
 }
 
-class _Session {
-  _Session(this.status, this.vpn, this.servers);
-
-  final TvHomeStatus? status;
-  final VpnScopeController vpn;
-  final List<Server> servers;
-
-  VpnState? get state {
-    final native = status?.isKnown == true ? status!.state : null;
-    if (native == null || (native == VpnState.disconnected) != (vpn.state == VpnState.disconnected)) return null;
-    return native;
-  }
-
-  Server? get active => state == null || state == VpnState.disconnected
-      ? null
-      : servers.firstWhereOrNull((server) => server.id == vpn.activeServerId);
-
-  bool get idle =>
-      state != null && state != VpnState.connecting && status?.stage == TvVpnStage.idle && !vpn.isExitProcessing;
-  bool get settled => idle && !vpn.isChangingSession;
-  bool get retryStop => idle && status?.connectionError == 'stopFailed';
-
-  bool canChangeOfflineProfile(String id) =>
-      settled && (state == VpnState.disconnected || (active != null && active!.id != id));
-}
-
-String _serverDetails(BuildContext context, Server server, _Session session) => [
+String _serverDetails(BuildContext context, Server server, TvVpnSession session) => [
   server.serverData.ipAddress,
   if (session.active?.id == server.id) context.ln.tvCurrentServer,
   if (server.serverData.selected) context.ln.tvDefaultServer,
@@ -194,7 +169,7 @@ String _serverDetails(BuildContext context, Server server, _Session session) => 
 class _SessionStatus extends StatelessWidget {
   const _SessionStatus({required this.session, required this.selected});
 
-  final _Session session;
+  final TvVpnSession session;
   final Server? selected;
 
   @override
@@ -261,7 +236,7 @@ class _TvServerCardState extends State<_TvServerCard> {
   String? _message;
   Completer<bool>? _waitingForStop;
 
-  _Session _session(TvHomeStatus? status) => _Session(status, widget.vpn, widget.servers.servers);
+  TvVpnSession _session(TvHomeStatus? status) => TvVpnSession(status, widget.vpn, widget.servers.servers);
 
   void _report(String message) {
     if (mounted) setState(() => _message = message);
@@ -361,7 +336,7 @@ class _TvServerCardState extends State<_TvServerCard> {
     }
   }
 
-  Future<bool> _stop(_Session before, {bool retry = false}) async {
+  Future<bool> _stop(TvVpnSession before, {bool retry = false}) async {
     final from = before.active?.id;
     if (from == null || (!before.settled && !(retry && before.retryStop))) return false;
     final done = _waitingForStop = Completer<bool>();
@@ -497,7 +472,7 @@ class _TvServerCardState extends State<_TvServerCard> {
                 TvButton(
                   label: ln.edit,
                   icon: Icons.edit_outlined,
-                  onPressed: available && editable ? () => _run(widget.edit) : null,
+                  onPressed: available ? () => _run(widget.edit) : null,
                 ),
                 TvButton(
                   label: ln.duplicate,

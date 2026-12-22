@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter/widgets.dart';
 import 'package:trusttunnel/common/extensions/model_extensions.dart';
+import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/vpn_log.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/data/repository/vpn_repository.dart';
@@ -269,6 +270,10 @@ class _VpnScopeState extends State<VpnScope> with VpnScopeExitHandlingMixin<VpnS
     final sources = _configurationSources!;
     return !sources.loading && !sources.hasErrors && sources.configurationFor(serverId) != null;
   }
+
+  @override
+  Future<void> approveActiveProfileEdit(String serverId, ServerData data) =>
+      _controller.approveActiveProfileEdit(serverId, data);
 
   @override
   bool get shouldShowExitDialog => _controller.shouldShowExitDialog;

@@ -57,4 +57,10 @@ abstract class ServerDataSource {
   /// DNS server list.
   /// {@endtemplate}
   Future<void> setNewServer({required String id, required ServerData request});
+
+  Future<bool> replaceServerIfUnchanged({
+    required String id,
+    required ServerData expected,
+    required ServerData request,
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:trusttunnel/common/controller/concurrency/sequential_controller_handler.dart';
 import 'package:trusttunnel/common/controller/controller/state_controller.dart';
 import 'package:trusttunnel/common/error/exception_utils.dart';
@@ -14,6 +15,7 @@ import 'package:trusttunnel/data/model/vpn_protocol.dart';
 import 'package:trusttunnel/data/repository/routing_repository.dart';
 import 'package:trusttunnel/data/repository/server_repository.dart';
 import 'package:trusttunnel/feature/server/server_details/controller/servers_details_states.dart';
+import 'package:trusttunnel/feature/server/server_details/controller/tv_server_save_result.dart';
 import 'package:trusttunnel/feature/server/server_details/domain/service/server_details_service.dart';
 
 /// {@template products_controller}
@@ -24,6 +26,7 @@ final class ServerDetailsController extends BaseStateController<ServerDetailsSta
   final RoutingRepository _routingRepository;
   final ServerDetailsService _detailsService;
   final String? _serverId;
+  final bool exactDraft;
 
   /// {@macro products_controller}
   ServerDetailsController({
@@ -31,6 +34,7 @@ final class ServerDetailsController extends BaseStateController<ServerDetailsSta
     required this._routingRepository,
     required this._detailsService,
     required this._serverId,
+    this.exactDraft = false,
     super.initialState = const ServerDetailsState.initial(),
   });
 
@@ -64,7 +68,7 @@ final class ServerDetailsController extends BaseStateController<ServerDetailsSta
             ServerDetailsState.idle(
               data: state.data.copyWith(
                 name: serverName,
-                dnsServers: state.data.normalizedDnsServers,
+                dnsServers: exactDraft ? null : state.data.normalizedDnsServers,
               ),
               initialData: state.initialData,
               fieldErrors: state.fieldErrors,
@@ -81,9 +85,9 @@ final class ServerDetailsController extends BaseStateController<ServerDetailsSta
           throw const PresentationNotFoundException();
         }
 
-        final data = server.serverData.copyWith(
-          dnsServers: server.serverData.normalizedDnsServers,
-        );
+        final data = exactDraft
+            ? server.serverData
+            : server.serverData.copyWith(dnsServers: server.serverData.normalizedDnsServers);
 
         setState(
           ServerDetailsState.idle(
@@ -99,53 +103,41 @@ final class ServerDetailsController extends BaseStateController<ServerDetailsSta
     );
   }
 
-  void pickPemCertificate() => handle(
-    () async {
-      setState(
-        ServerDetailsState.loading(
-          data: state.data,
-          initialData: state.initialData,
-          fieldErrors: state.fieldErrors,
-          routingProfiles: state.routingProfiles,
-        ),
-      );
-      final certificate = await _repository.pickCertificate();
-      if (certificate == null) {
-        return;
-      }
-      setState(
-        ServerDetailsState.idle(
-          data: state.data.copyWith(
-            certificate: ValueData(
-              certificate,
-            ),
-          ),
-          initialData: state.initialData,
-          fieldErrors: state.fieldErrors,
-          routingProfiles: state.routingProfiles,
-        ),
-      );
-    },
-    errorHandler: _onError,
-    completionHandler: _onCompleted,
-  );
+  void pickPemCertificate() => changeCertificate(pickFile: true);
 
-  void clearPemCertificate() => handle(
-    () async {
-      setState(
-        ServerDetailsState.idle(
-          data: state.data.copyWith(
-            certificate: const ValueData(null),
+  void clearPemCertificate() => changeCertificate(pickFile: false);
+
+  Future<bool> changeCertificate({required bool pickFile}) async {
+    var succeeded = false;
+    await handle(
+      () async {
+        setState(
+          ServerDetailsState.loading(
+            data: state.data,
+            initialData: state.initialData,
+            fieldErrors: state.fieldErrors,
+            routingProfiles: state.routingProfiles,
           ),
-          initialData: state.initialData,
-          fieldErrors: state.fieldErrors,
-          routingProfiles: state.routingProfiles,
-        ),
-      );
-    },
-    errorHandler: _onError,
-    completionHandler: _onCompleted,
-  );
+        );
+        final certificate = pickFile ? await _repository.pickCertificate() : null;
+        if (isDisposed) return;
+        if (!pickFile || certificate != null) {
+          setState(
+            ServerDetailsState.idle(
+              data: state.data.copyWith(certificate: ValueData(certificate)),
+              initialData: state.initialData,
+              fieldErrors: state.fieldErrors,
+              routingProfiles: state.routingProfiles,
+            ),
+          );
+        }
+        succeeded = true;
+      },
+      errorHandler: _onError,
+      completionHandler: _onCompleted,
+    );
+    return succeeded;
+  }
 
   void dataChanged({
     String? serverName,
@@ -260,6 +252,97 @@ final class ServerDetailsController extends BaseStateController<ServerDetailsSta
     completionHandler: _onCompleted,
   );
 
+  void updateTvDraft(ServerData Function(ServerData) update) => handle(() {
+    final data = update(state.data);
+    setState(
+      ServerDetailsState.idle(
+        data: data,
+        initialData: state.initialData,
+        fieldErrors: state.fieldErrors,
+        routingProfiles: state.routingProfiles,
+      ),
+    );
+  }, errorHandler: _onError);
+
+  Future<TvServerSaveOutcome> saveTv({
+    required bool asCopy,
+    required String Function(String name, int number) numberedName,
+    required Future<bool> Function() canReplace,
+    required Future<void> Function(ServerData data) onReplaced,
+  }) async {
+    var result = TvServerSaveResult.failed;
+    var fieldErrors = const <PresentationField>[];
+    await handle(
+      () async {
+        final draft = state.data;
+        final initial = state.initialData;
+        final profiles = state.routingProfiles;
+        setState(
+          ServerDetailsState.loading(
+            data: draft,
+            initialData: initial,
+            fieldErrors: const [],
+            routingProfiles: profiles,
+          ),
+        );
+
+        final existing = await _repository.getAllServers();
+        final id = asCopy ? null : _serverId;
+        final names = existing.where((server) => server.id != id).map((server) => server.serverData.name).toSet();
+        final name = draft.name == initial.name && id != null ? initial.name : draft.name.trim();
+        final request = draft.copyWith(
+          name: asCopy && name.isNotEmpty
+              ? ServerNameUtils.findAvailable(
+                  baseName: name,
+                  otherNames: names,
+                  preferredName: numberedName(name, 0),
+                  numberedName: numberedName,
+                )
+              : name,
+          dnsServers: listEquals(draft.dnsServers, initial.dnsServers) ? null : draft.normalizedDnsServers,
+          selected: id == null ? false : null,
+        );
+        if (id != null && draft.name == initial.name) names.remove(initial.name);
+        final errors = _detailsService.validateData(data: request, otherServersNames: names);
+        if (errors.isNotEmpty) {
+          fieldErrors = errors;
+          setState(
+            ServerDetailsState.idle(
+              data: draft,
+              initialData: initial,
+              fieldErrors: errors,
+              routingProfiles: profiles,
+            ),
+          );
+          result = TvServerSaveResult.invalid;
+          return;
+        }
+        if (!(await _routingRepository.getAllProfiles()).any((profile) => profile.id == request.routingProfileId)) {
+          result = TvServerSaveResult.missingRoutingProfile;
+          return;
+        }
+        if (isDisposed) return;
+        if (id != null) {
+          if (!await canReplace() || isDisposed) {
+            result = TvServerSaveResult.sessionChanged;
+            return;
+          }
+          if (!await _repository.replaceServerIfUnchanged(id: id, expected: initial, request: request)) {
+            result = TvServerSaveResult.profileChanged;
+            return;
+          }
+        } else {
+          await _repository.addNewServer(request: request);
+        }
+        await onReplaced(request);
+        result = TvServerSaveResult.saved;
+      },
+      errorHandler: _onError,
+      completionHandler: _onCompleted,
+    );
+    return (result: result, fieldErrors: fieldErrors);
+  }
+
   void delete(
     void Function(String name) onDeleted,
   ) => handle(
@@ -318,12 +401,15 @@ final class ServerDetailsController extends BaseStateController<ServerDetailsSta
     );
   }
 
-  Future<void> _onCompleted() async => setState(
-    ServerDetailsState.idle(
-      data: state.data,
-      initialData: state.initialData,
-      fieldErrors: state.fieldErrors,
-      routingProfiles: state.routingProfiles,
-    ),
-  );
+  Future<void> _onCompleted() async {
+    if (exactDraft && state.error != null) return;
+    setState(
+      ServerDetailsState.idle(
+        data: state.data,
+        initialData: state.initialData,
+        fieldErrors: state.fieldErrors,
+        routingProfiles: state.routingProfiles,
+      ),
+    );
+  }
 }

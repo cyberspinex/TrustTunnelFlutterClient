@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trusttunnel/common/extensions/context_extensions.dart';
@@ -8,6 +9,7 @@ import 'package:trusttunnel/common/logging/enum/logging_level.dart';
 import 'package:trusttunnel/common/logging/enum/logging_security_type.dart';
 import 'package:trusttunnel/common/theme/app_theme.dart';
 import 'package:trusttunnel/common/theme/theme_preference.dart';
+import 'package:trusttunnel/data/model/certificate.dart';
 import 'package:trusttunnel/data/model/routing_mode.dart';
 import 'package:trusttunnel/data/model/routing_profile.dart';
 import 'package:trusttunnel/data/model/routing_profile_data.dart';
@@ -15,6 +17,7 @@ import 'package:trusttunnel/data/model/server.dart';
 import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/vpn_configuration_log_level.dart';
 import 'package:trusttunnel/data/model/vpn_log.dart';
+import 'package:trusttunnel/data/model/vpn_protocol.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/data/repository/auto_connect_on_launch_settings_repository.dart';
 import 'package:trusttunnel/data/repository/logging_settings_repository.dart';
@@ -26,9 +29,12 @@ import 'package:trusttunnel/di/model/dependency_factory.dart';
 import 'package:trusttunnel/di/model/repository_factory.dart';
 import 'package:trusttunnel/di/widgets/dependency_scope.dart';
 import 'package:trusttunnel/feature/app/app.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
 import 'package:trusttunnel/feature/routing/routing/widgets/scope/routing_scope.dart';
 import 'package:trusttunnel/feature/routing/routing_details/model/routing_profile_name.dart';
 import 'package:trusttunnel/feature/routing/routing_details/widgets/routing_details_screen_app_bar_action.dart';
+import 'package:trusttunnel/feature/server/server_details/widgets/server_details_popup.dart';
 import 'package:trusttunnel/feature/server/servers/widget/scope/servers_scope.dart';
 import 'package:trusttunnel/feature/settings/app_logging/widgets/scope/app_logging_scope.dart';
 import 'package:trusttunnel/feature/settings/excluded_routes/widgets/scope/excluded_routes_scope.dart';
@@ -58,6 +64,17 @@ class _Repositories extends Fake
         LoggingSettingsRepository,
         SettingsRepository,
         AutoConnectOnLaunchSettingsRepository {
+  _Repositories({ServerData? profile})
+    : servers = [
+        Server(
+          id: '1',
+          serverData: profile ?? const ServerData.empty(name: 'Local fixture', selected: true, routingProfileId: '2'),
+        ),
+      ];
+
+  final List<Server> servers;
+  final writes = <String>[];
+
   @override
   ServerRepository get serverRepository => this;
   @override
@@ -69,12 +86,33 @@ class _Repositories extends Fake
   @override
   AutoConnectOnLaunchSettingsRepository get autoConnectOnLaunchSettingsRepository => this;
   @override
-  Future<List<Server>> getAllServers() async => [
-    Server(
-      id: '1',
-      serverData: const ServerData.empty(name: 'Local fixture', selected: true, routingProfileId: '2'),
-    ),
-  ];
+  Future<List<Server>> getAllServers() async => [...servers];
+  @override
+  Future<Server?> getServerById({required String id}) async => servers.where((server) => server.id == id).firstOrNull;
+  @override
+  Future<bool> replaceServerIfUnchanged({
+    required String id,
+    required ServerData expected,
+    required ServerData request,
+  }) async {
+    final index = servers.indexWhere((server) => server.id == id);
+    if (index < 0 || servers[index].serverData.copyWith(selected: expected.selected) != expected) return false;
+    writes.add('replace');
+    final previous = servers[index];
+    servers[index] = previous.copyWith(serverData: request.copyWith(selected: previous.serverData.selected));
+    return true;
+  }
+
+  @override
+  Future<Server> addNewServer({required ServerData request}) async {
+    writes.add('copy');
+    final server = Server(id: '${servers.length + 1}', serverData: request.copyWith(selected: false));
+    servers.add(server);
+    return server;
+  }
+
+  @override
+  Future<Certificate?> pickCertificate() async => const Certificate(name: 'fixture.pem', data: 'test certificate');
   @override
   Future<List<RoutingProfile>> getAllProfiles() async => [
     RoutingProfile(
@@ -204,6 +242,121 @@ class _EditorState extends State<_Editor> {
   );
 }
 
+class _TvEditorEntry extends StatelessWidget {
+  const _TvEditorEntry();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: TextButton(
+      onPressed: () async {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => const TvLayout(child: ServerDetailsPopUp(serverId: '1')),
+          ),
+        );
+        if (context.mounted) ServersScope.controllerOf(context, listen: false).fetchServers();
+      },
+      child: const Text('Open TV editor'),
+    ),
+  );
+}
+
+class _TvEditTest {
+  _TvEditTest(this.tester);
+
+  static const initial = ServerData.empty(
+    name: 'Local fixture',
+    ipAddress: '2001:db8::1',
+    domain: 'server.example',
+    username: ' test user ',
+    password: ' test secret ',
+    customSni: 'sni.example',
+    dnsServers: ['1.1.1.1', '', '1.1.1.1'],
+    clientRandomAuthKey: 'aa55',
+    certificate: Certificate(name: 'original.pem', data: 'original certificate'),
+    routingProfileId: '2',
+    selected: true,
+  );
+
+  final WidgetTester tester;
+  final repository = _Repositories(profile: initial);
+  final native = _NativeVpn();
+  int revision = 1;
+  int replacementChecks = 0;
+  String? rulesError;
+
+  Future<void> start({required bool active}) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('trusttunnel/app_vpn'), (method) async {
+      if (method.arguments != null) replacementChecks++;
+      return {
+        'stage': 'IDLE',
+        'state': native.state == VpnState.connected ? 'CONNECTED' : 'DISCONNECTED',
+        'connectionRevision': revision,
+        'validationError': rulesError,
+        'rules': {'enabled': false, 'bypass': false, 'packages': <String>[]},
+        'nextCount': 0,
+      };
+    });
+    SharedPreferences.setMockInitialValues({});
+    final deps = _Dependencies(await SharedPreferences.getInstance());
+    await tester.pumpWidget(
+      DependencyScope(
+        dependenciesFactory: deps,
+        repositoryFactory: repository,
+        child: AppLoggingScope(
+          child: RoutingScope(
+            child: ExcludedRoutesScope(
+              child: ServersScope(
+                child: VpnScope(
+                  vpnRepository: native,
+                  appWindowControllerProvider: () => throw UnsupportedError('Android'),
+                  child: const App(isAndroidTv: true, home: _TvEditorEntry()),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (active) {
+      VpnScope.vpnControllerOf(tester.element(find.byType(_TvEditorEntry)), listen: false).connectToServer('1');
+      await tester.pumpAndSettle();
+      expect(native.state, VpnState.connected);
+    }
+    native.commands.clear();
+    await tester.tap(find.text('Open TV editor'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapButton(String label, {bool inDialog = false}) async {
+    final button = find.widgetWithText(TvButton, label);
+    final target = inDialog ? find.descendant(of: find.byType(AlertDialog), matching: button) : button.first;
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> enter(String label, String value) async {
+    await tapButton(label);
+    final field = find.byType(TextField);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, value);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> close() async {
+    await tester.pumpWidget(const SizedBox());
+    await native.states.close();
+  }
+}
+
 void main() {
   for (final width in [390.0, 1024.0]) {
     testWidgets('Android theme, navigation, and VPN stay independent at width $width', (tester) async {
@@ -294,4 +447,120 @@ void main() {
       await nativeVpn.states.close();
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
+
+  testWidgets('the TV editor separates the IPv6 endpoint and focuses an invalid port', (tester) async {
+    final harness = _TvEditTest(tester);
+    await harness.start(active: false);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await harness.enter('Port', '70000');
+    await harness.tapButton('Save');
+    expect(harness.repository.writes, isEmpty);
+    expect(find.text('Enter a port from 1 to 65535.'), findsWidgets);
+    expect(
+      tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Port')).focusNode!.hasPrimaryFocus,
+      isTrue,
+    );
+    await harness.enter('Port', '8443');
+    await harness.tapButton('Save');
+    expect(harness.repository.writes, ['replace']);
+    expect(harness.repository.servers.single.serverData, _TvEditTest.initial.copyWith(ipAddress: '[2001:db8::1]:8443'));
+    expect(harness.native.commands.where((command) => command == 'start' || command == 'stop'), isEmpty);
+    await harness.close();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('confirming the active TV edit saves once and submits one native restart', (tester) async {
+    final harness = _TvEditTest(tester);
+    await harness.start(active: true);
+    await harness.enter('Port', '8443');
+    await harness.tapButton('Save');
+    expect(harness.repository.writes, isEmpty);
+    final cancel = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(OutlinedButton, 'Cancel'),
+    );
+    expect(tester.widget<OutlinedButton>(cancel).autofocus, isTrue);
+    await harness.tapButton('Save and reconnect', inDialog: true);
+    expect(harness.replacementChecks, 1);
+    expect(harness.repository.writes, ['replace']);
+    expect(harness.native.commands.where((command) => command == 'start' || command == 'stop'), ['stop', 'start']);
+    expect(harness.native.state, VpnState.connected);
+    await harness.close();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the active edit is rechecked and saving a copy preserves the session and original', (tester) async {
+    final harness = _TvEditTest(tester);
+    await harness.start(active: true);
+    await harness.enter('Port', '8443');
+    await harness.tapButton('Save');
+    await harness.tapButton('Cancel', inDialog: true);
+    expect(harness.repository.writes, isEmpty);
+    expect(harness.native.commands, isEmpty);
+    await harness.tapButton('Save');
+    harness.revision++;
+    await harness.tapButton('Save and reconnect', inDialog: true);
+    expect(find.text('The VPN status changed. Check it and try again.'), findsOneWidget);
+    expect(harness.repository.writes, isEmpty);
+    expect(harness.native.commands, isEmpty);
+    harness.rulesError = 'empty';
+    await harness.tapButton('Save');
+    await harness.tapButton('Save and reconnect', inDialog: true);
+    expect(find.text('Select at least one installed app before connecting.'), findsOneWidget);
+    expect(harness.repository.writes, isEmpty);
+    expect(harness.native.commands, isEmpty);
+    await harness.tapButton('Save');
+    await harness.tapButton('Save a copy', inDialog: true);
+    expect(harness.repository.writes, ['copy']);
+    final servers = harness.repository.servers;
+    expect(servers.first.serverData, _TvEditTest.initial);
+    expect(servers.last.serverData.selected, isFalse);
+    expect(servers.last.serverData.name, isNot(servers.first.serverData.name));
+    expect(servers.last.serverData.ipAddress, '[2001:db8::1]:8443');
+    expect(harness.native.commands, isEmpty);
+    await harness.close();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the TV editor masks credentials and supports certificate replacement', (tester) async {
+    final harness = _TvEditTest(tester);
+    await harness.start(active: false);
+    await harness.tapButton('Protocol');
+    await harness.tapButton('QUIC');
+    await harness.tapButton('Advanced');
+    await harness.tapButton('Password');
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    await harness.tapButton('Client Random, hex sequence');
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    await harness.tapButton('Self-signed certificate, PEM file');
+    await harness.tapButton('Choose certificate file');
+    await harness.tapButton('Save');
+    expect(harness.repository.writes, ['replace']);
+    expect(harness.repository.servers.single.serverData.certificate?.name, 'fixture.pem');
+    expect(harness.repository.servers.single.serverData.vpnProtocol, VpnProtocol.quic);
+    expect(harness.repository.servers.single.serverData.password, _TvEditTest.initial.password);
+    await harness.close();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the TV editor does not overwrite a concurrent change to the original profile', (tester) async {
+    final harness = _TvEditTest(tester);
+    await harness.start(active: true);
+    await harness.enter('Port', '8443');
+    await harness.tapButton('Save');
+    final external = _TvEditTest.initial.copyWith(domain: 'updated.example');
+    harness.repository.servers[0] = harness.repository.servers.first.copyWith(serverData: external);
+    await harness.tapButton('Save and reconnect', inDialog: true);
+    expect(find.text('This profile changed or was removed. Reopen it before replacing it.'), findsOneWidget);
+    expect(harness.repository.servers.single.serverData, external);
+    expect(harness.repository.writes, isEmpty);
+    expect(harness.native.commands, isEmpty);
+    await harness.close();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

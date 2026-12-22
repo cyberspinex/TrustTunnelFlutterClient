@@ -143,6 +143,12 @@ abstract final class ValidationUtils {
 
   static bool validateServerHost(String host) => parseServerHost(host) != null;
 
+  /// Keeps an absent port distinct from an explicitly saved port.
+  static ({String host, String? port})? splitServerAddress(String value) {
+    final endpoint = _splitHostAndPort(value);
+    return endpoint == null ? null : (host: endpoint.host, port: endpoint.port);
+  }
+
   static String? parseServerHost(String host) => _parseDomain(
     host.trim(),
     allowFirstLevel: true,

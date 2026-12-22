@@ -7,6 +7,7 @@ import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/tls_authentication_type.dart';
 import 'package:trusttunnel/data/model/tls_fingerprint.dart';
 import 'package:trusttunnel/data/model/vpn_protocol.dart';
+import 'package:trusttunnel/feature/server/server_details/controller/tv_server_save_result.dart';
 
 typedef DataChangedCallback = void Function({
   String? serverName,
@@ -24,6 +25,13 @@ typedef DataChangedCallback = void Function({
   TlsAuthenticationType? tlsAuthenticationType,
   ValueData<String>? clientRandomAuthKey,
   ValueData<String>? customSni,
+});
+
+typedef TvSaveCallback = Future<TvServerSaveOutcome> Function({
+  required bool asCopy,
+  required String Function(String name, int number) numberedName,
+  required Future<bool> Function() canReplace,
+  required Future<void> Function(ServerData data) onReplaced,
 });
 
 abstract class ServerDetailsScopeController {
@@ -52,4 +60,8 @@ abstract class ServerDetailsScopeController {
   abstract final void Function() pickPemCertificate;
 
   abstract final void Function() clearPemCertificate;
+
+  abstract final void Function(ServerData Function(ServerData)) updateTvDraft;
+  abstract final TvSaveCallback saveTv;
+  abstract final Future<bool> Function({required bool pickFile}) changeCertificate;
 }

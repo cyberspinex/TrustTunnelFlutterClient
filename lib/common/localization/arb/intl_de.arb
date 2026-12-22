@@ -83,5 +83,18 @@
   "tvServerStateChanged": "Der VPN-Status hat sich geändert. Prüfen Sie ihn und versuchen Sie es erneut.",
   "tvStopBeforeDelete": "Trennen Sie diese VPN-Verbindung vor dem Löschen des Servers.",
   "tvSwitchServer": "Zu {serverName} wechseln",
-  "tvSwitchServerPrompt": "Die VPN-Verbindung zu {serverName} wird unterbrochen."
+  "tvSwitchServerPrompt": "Die VPN-Verbindung zu {serverName} wird unterbrochen.",
+  "tvServerPort": "Port",
+  "tvPortError": "Geben Sie einen Port zwischen 1 und 65535 ein.",
+  "tvPortHint": "Leer lassen, um Port 443 zu verwenden.",
+  "tvSaveAndReconnect": "Speichern und neu verbinden",
+  "tvSaveCopy": "Kopie speichern",
+  "tvActiveEditPrompt": "Beim Speichern wird die VPN-Verbindung vorübergehend unterbrochen.",
+  "tvRoutingProfileUnavailable": "Wählen Sie ein verfügbares Routingprofil aus.",
+  "tvEditedProfileChanged": "Das Profil wurde geändert oder gelöscht. Öffnen Sie es erneut, bevor Sie es ersetzen.",
+  "tvEnabled": "Ein",
+  "tvDisabled": "Aus",
+  "tvProtocolHint": "Wählen Sie ein vom Server unterstütztes Protokoll aus.",
+  "tvChooseCertificate": "Zertifikatsdatei auswählen",
+  "tvCertificateReadError": "Die Zertifikatsdatei konnte nicht gelesen werden."
 }

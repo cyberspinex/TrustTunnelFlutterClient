@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:trusttunnel/common/controller/concurrency/sequential_controller_handler.dart';
 import 'package:trusttunnel/common/controller/controller/state_controller.dart';
 import 'package:trusttunnel/common/models/value_data.dart';
+import 'package:trusttunnel/data/model/server_data.dart';
 import 'package:trusttunnel/data/model/vpn_state.dart';
 import 'package:trusttunnel/data/repository/vpn_repository.dart';
 import 'package:trusttunnel/feature/vpn/controller/vpn_controller_state.dart';
@@ -58,8 +59,20 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
   bool _awaitingAndroidSession;
   int _lastAndroidRevision = -1;
   ({String id, String digest})? _tileSession;
+  ({String id, ServerData data})? _approvedActiveEdit;
 
   bool get _isRunning => state.isRunning;
+
+  /// The editor has persisted this exact draft after confirming a live restart.
+  /// Wait for that draft to appear in the shared server source.
+  Future<void> approveActiveProfileEdit(String serverId, ServerData data) => handle(
+    () {
+      if (_isRunning && !isChangingSession && !state.isExitProcessing && state.activeServerId == serverId) {
+        _approvedActiveEdit = (id: serverId, data: data.copyWith(selected: false));
+      }
+    },
+    errorHandler: _onHandlerError,
+  );
 
   String? get _configurationTargetId => _isRunning
       ? state.activeServerId
@@ -127,6 +140,7 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
 
   void _requestDisconnect() {
     if (_vpnOperationsProcessingInfo.exitMode == VpnExitMode.installation) return;
+    _approvedActiveEdit = null;
     _cancelPendingUserCommand();
 
     // Preserve an explicit stop even if another connection is requested next.
@@ -298,6 +312,7 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
     bool fallIntoRecovery = false,
     bool isFromAutomaticLaunch = false,
   }) {
+    _approvedActiveEdit = null;
     final requestId = _vpnOperationsProcessingInfo.requestId + 1;
 
     _updateVpnOperationsProcessingInfo(
@@ -441,8 +456,15 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
       return;
     }
 
+    final activeServerId = state.activeServerId;
+    final configuration = _sources.configurationFor(_configurationTargetId);
+    final approved = _approvedActiveEdit;
+    final sameApprovedSession = approved != null && _isRunning && approved.id == activeServerId;
+    final matchesApprovedEdit = sameApprovedSession && configuration?.server.serverData == approved.data;
+    if (!sameApprovedSession) _approvedActiveEdit = null;
+
     final tile = _tileSession;
-    if (tile != null && _vpnOperationsProcessingInfo.configuration == null) {
+    if (tile != null && _vpnOperationsProcessingInfo.configuration == null && !matchesApprovedEdit) {
       if (_vpnOperationsProcessingInfo.stopSubmitted) return;
       // Verify the exact bytes submitted by the tile before adopting a baseline.
       // A missing profile or different digest leaves the live tunnel untouched.
@@ -470,7 +492,6 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
       return;
     }
 
-    final activeServerId = state.activeServerId;
     if (_isRunning && activeServerId == null) {
       // An unknown live session has no safe configuration target.
       return;
@@ -484,15 +505,17 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
       return;
     }
 
-    final configuration = _sources.configurationFor(_configurationTargetId);
-    if (configuration == null || configuration == _vpnOperationsProcessingInfo.configuration) {
+    if (configuration == null ||
+        (!matchesApprovedEdit && configuration == _vpnOperationsProcessingInfo.configuration)) {
       _updateVpnOperationsProcessingInfo(_vpnOperationsProcessingInfo.copyWith(needsSynchronization: false));
 
       return;
     }
 
     if (_isRunning) {
-      if (state.restoredServerId != null && _vpnOperationsProcessingInfo.configuration == null) {
+      if (!matchesApprovedEdit &&
+          state.restoredServerId != null &&
+          _vpnOperationsProcessingInfo.configuration == null) {
         // The saved system profile already runs these settings. Adopt them instead of
         // restarting a session that was started outside the app; later changes still apply.
         _updateVpnOperationsProcessingInfo(
@@ -505,6 +528,7 @@ final class VpnController extends BaseStateController<VpnControllerState> with S
         return;
       }
 
+      _approvedActiveEdit = null;
       _updateVpnOperationsProcessingInfo(
         _vpnOperationsProcessingInfo.copyWith(
           pendingUserCommand: ValueData(

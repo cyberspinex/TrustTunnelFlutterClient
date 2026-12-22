@@ -181,9 +181,22 @@ class ServerDataSourceImpl implements ServerDataSource {
   /// DNS entries are fully replaced: existing rows are deleted and then the new
   /// list is inserted.
   @override
-  Future<void> setNewServer({required String id, required ServerData request}) => database.transaction(() async {
-    final parsedId = int.parse(id);
+  Future<void> setNewServer({required String id, required ServerData request}) =>
+      database.transaction(() => _replaceServer(int.parse(id), request));
 
+  @override
+  Future<bool> replaceServerIfUnchanged({
+    required String id,
+    required ServerData expected,
+    required ServerData request,
+  }) => database.transaction(() async {
+    final current = await _readServerOrNull(database, id);
+    if (current == null || current.serverData.copyWith(selected: expected.selected) != expected) return false;
+    await _replaceServer(int.parse(id), request);
+    return true;
+  });
+
+  Future<void> _replaceServer(int parsedId, ServerData request) async {
     final update = database.servers.update()..where((e) => e.id.equals(parsedId));
 
     await database.dnsServers.deleteWhere((e) => e.serverId.equals(parsedId));
@@ -225,7 +238,7 @@ class ServerDataSourceImpl implements ServerDataSource {
     } else {
       await database.certificateTable.deleteWhere((c) => c.serverId.equals(parsedId));
     }
-  });
+  }
 
   /// {@macro server_data_source_get_server_by_id}
   ///
@@ -233,16 +246,17 @@ class ServerDataSourceImpl implements ServerDataSource {
   @override
   Future<Server> getServerById({required String id}) => database.transaction(() => readServer(database, id));
 
-  static Future<Server> readServer(db.AppDatabase database, String id) async {
+  static Future<Server> readServer(db.AppDatabase database, String id) async =>
+      await _readServerOrNull(database, id) ?? (throw Exception('Server not found'));
+
+  static Future<Server?> _readServerOrNull(db.AppDatabase database, String id) async {
     final parsedId = int.parse(id);
 
     final server = await (database.select(
       database.servers,
     )..where((e) => e.id.equals(parsedId))).getSingleOrNull();
 
-    if (server == null) {
-      throw Exception('Server not found');
-    }
+    if (server == null) return null;
 
     final dnsServers = await _loadDnsAddresses(database, {id});
 
