@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:trusttunnel/common/logging/enum/logging_security_type.dart';
+import 'package:trusttunnel/common/logging/model/dns_diagnostics.dart';
 import 'package:trusttunnel/common/logging/sanitizer/text_scanner/sensitive_value_scanner.dart';
 
 /// Sanitizes log payloads and free-form text before they are written or exported.
@@ -8,8 +9,6 @@ class TrustTunnelSensitiveDataSanitizer {
   static const mask = '*****';
   static const _emptyState = 'empty';
   static const _filledState = 'filled';
-  static const _defaultDnsState = 'Default: AdGuard DNS Non-filtering';
-  static const _customDnsState = 'Custom';
 
   /// Rules that are masked in all logging modes.
   static const Set<String> _alwaysMaskedKeys = {
@@ -69,27 +68,23 @@ class TrustTunnelSensitiveDataSanitizer {
     'initial_excluded_routes',
   };
 
-  /// DNS address rules whose values are reduced to a default/custom placeholder in stripped logging mode.
-  static const Set<String> _strippedDnsStateKeys = {
+  /// Covers model, transfer and native configuration spellings in both modes.
+  static const Set<String> _dnsStateKeys = {
     'dnsServers',
     'dns_servers',
     'dnsUpStreams',
+    'dnsServer',
+    'dnsUpstream',
   };
 
-  /// Text patterns that are masked in all logging modes.
-  static final List<RegExp> alwaysMaskedTextPatterns = [
-    RegExp(r'tt://[^\s,\)\]\}]+', caseSensitive: false),
-    RegExp(r'trusttunnel://[^\s,\)\]\}]+', caseSensitive: false),
-    RegExp(
-      r'https?://[^\s,\)\]\}]+(?:subscription|configuration|config|add-server)[^\s,\)\]\}]*',
-      caseSensitive: false,
-    ),
-  ];
+  static final _alwaysMatcher = _SensitiveKeyMatcher(_alwaysMaskedKeys);
+  static final _strippedMatcher = _SensitiveKeyMatcher(_strippedMaskedKeys);
+  static final _presenceMatcher = _SensitiveKeyMatcher(_strippedPresenceKeys);
+  static final _dnsMatcher = _SensitiveKeyMatcher(_dnsStateKeys);
+  static final _pem = RegExp(r'-----BEGIN [^-]+-----[\s\S]*?(?:-----END [^-]+-----|$)', caseSensitive: false);
 
-  /// Text patterns that are additionally masked in stripped logging mode.
-  static final List<RegExp> strippedMaskedTextPatterns = [
-    RegExp(r'-----BEGIN [^-]+-----[\s\S]*?-----END [^-]+-----', caseSensitive: false),
-  ];
+  // Bare resolver URLs also occur in plugin errors without a field name.
+  static final _links = RegExp(r'(?:tt|trusttunnel|https?|tls|quic|h3|sdns)://\S+', caseSensitive: false);
 
   const TrustTunnelSensitiveDataSanitizer();
 
@@ -99,33 +94,23 @@ class TrustTunnelSensitiveDataSanitizer {
 
   /// Sanitizes text fragments by masking sensitive key-values and link patterns.
   String _sanitizeText(String value, LoggingSecurityType securityType) {
-    final alwaysSanitized = _sanitizeTextByRules(
-      value,
-      keys: _alwaysMaskedKeys,
-      textPatterns: alwaysMaskedTextPatterns,
+    final dnsSafe = _sanitizeKeyValues(
+      value.replaceAll(_pem, mask),
+      _dnsMatcher,
+      replacement: _textDnsStatePlaceholder,
     );
-
-    if (securityType == LoggingSecurityType.full) {
-      return alwaysSanitized;
-    }
+    final alwaysSanitized = _sanitizeKeyValues(
+      dnsSafe,
+      _alwaysMatcher,
+    ).replaceAll(_links, mask);
+    if (securityType == LoggingSecurityType.full) return alwaysSanitized;
 
     final presenceSanitized = _sanitizeKeyValues(
       alwaysSanitized,
-      _SensitiveKeyMatcher(_strippedPresenceKeys),
+      _presenceMatcher,
       replacement: _textPresencePlaceholder,
     );
-
-    final dnsStateSanitized = _sanitizeKeyValues(
-      presenceSanitized,
-      _SensitiveKeyMatcher(_strippedDnsStateKeys),
-      replacement: _textDnsStatePlaceholder,
-    );
-
-    return _sanitizeTextByRules(
-      dnsStateSanitized,
-      keys: _strippedMaskedKeys,
-      textPatterns: strippedMaskedTextPatterns,
-    );
+    return _sanitizeKeyValues(presenceSanitized, _strippedMatcher);
   }
 
   T? _sanitizePayload<T extends Object>(
@@ -186,14 +171,12 @@ class TrustTunnelSensitiveDataSanitizer {
     Set<Object> visited,
   ) {
     final result = <String, Object?>{};
-    final presenceKeyMatcher = _SensitiveKeyMatcher(_strippedPresenceKeys);
-    final dnsStateKeyMatcher = _SensitiveKeyMatcher(_strippedDnsStateKeys);
 
     for (final MapEntry(:key, :value) in value.entries) {
       final stringKey = key.toString();
-      if (securityType == LoggingSecurityType.stripped && presenceKeyMatcher.matches(stringKey)) {
+      if (securityType == LoggingSecurityType.stripped && _presenceMatcher.matches(stringKey)) {
         result[stringKey] = _presencePlaceholder(value);
-      } else if (securityType == LoggingSecurityType.stripped && dnsStateKeyMatcher.matches(stringKey)) {
+      } else if (_dnsMatcher.matches(stringKey)) {
         result[stringKey] = _dnsStatePlaceholder(value);
       } else if (_masksKey(stringKey, keyMatchers)) {
         result[stringKey] = mask;
@@ -205,20 +188,6 @@ class TrustTunnelSensitiveDataSanitizer {
           visited,
         );
       }
-    }
-
-    return result;
-  }
-
-  String _sanitizeTextByRules(
-    String value, {
-    required Set<String> keys,
-    required Iterable<RegExp> textPatterns,
-  }) {
-    var result = _sanitizeKeyValues(value, _SensitiveKeyMatcher(keys));
-
-    for (final pattern in textPatterns) {
-      result = result.replaceAll(pattern, mask);
     }
 
     return result;
@@ -239,7 +208,9 @@ class TrustTunnelSensitiveDataSanitizer {
       }
 
       final valueStart = match.end;
-      final valueEnd = scanner.valueEndFrom(valueStart);
+      // Commas and parentheses in an unquoted resolver path are URI data,
+      // not necessarily the boundary of the field being masked.
+      final valueEnd = _links.matchAsPrefix(value, valueStart)?.end ?? scanner.valueEndFrom(valueStart);
 
       result
         ..write(value.substring(offset, match.start))
@@ -248,14 +219,15 @@ class TrustTunnelSensitiveDataSanitizer {
       offset = valueEnd > valueStart ? valueEnd : valueStart;
     }
 
+    if (offset == 0) return value;
     result.write(value.substring(offset));
 
     return result.toString();
   }
 
   List<_SensitiveKeyMatcher> _keyMatchersFor(LoggingSecurityType securityType) => [
-    _SensitiveKeyMatcher(_alwaysMaskedKeys),
-    if (securityType == LoggingSecurityType.stripped) _SensitiveKeyMatcher(_strippedMaskedKeys),
+    _alwaysMatcher,
+    if (securityType == LoggingSecurityType.stripped) _strippedMatcher,
   ];
 
   bool _masksKey(String key, Iterable<_SensitiveKeyMatcher> keyMatchers) =>
@@ -270,10 +242,10 @@ class TrustTunnelSensitiveDataSanitizer {
   };
 
   String _dnsStatePlaceholder(Object? value) => switch (value) {
-    null => _defaultDnsState,
-    String() when value.isEmpty => _defaultDnsState,
-    Iterable<Object?>() when value.isEmpty => _defaultDnsState,
-    _ => _customDnsState,
+    null => DnsDiagnostics.defaultState,
+    String() when value.isEmpty || value == DnsDiagnostics.defaultState => DnsDiagnostics.defaultState,
+    Iterable<Object?>() when value.isEmpty => DnsDiagnostics.defaultState,
+    _ => DnsDiagnostics.customState,
   };
 
   String _textPresencePlaceholder(String value) {
@@ -293,9 +265,9 @@ class TrustTunnelSensitiveDataSanitizer {
   String _textDnsStatePlaceholder(String value) {
     final trimmed = value.trim();
 
-    return trimmed.isEmpty || trimmed == 'null' || trimmed == '[]' || trimmed == _defaultDnsState
-        ? _defaultDnsState
-        : _customDnsState;
+    return trimmed.isEmpty || trimmed == 'null' || trimmed == '[]' || trimmed == DnsDiagnostics.defaultState
+        ? DnsDiagnostics.defaultState
+        : DnsDiagnostics.customState;
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trusttunnel/common/logging/sanitizer/log_sanitizer.dart';
 import 'package:trusttunnel/data/datasources/app_state_logging_datasource.dart';
 import 'package:trusttunnel/data/datasources/logs_local_source.dart';
 import 'package:trusttunnel/feature/settings/logs_manager/model/export_file_type.dart';
@@ -48,7 +49,11 @@ final class LogsLocalSourceImpl implements LogsLocalSource {
           ? <String>[]
           : (await _vpnPlugin.exportLogsFor(selectedPaths)).map((r) => r.toString()).toList();
 
-      logFiles['$group.log'] = utf8.encode(lines.join(Platform.lineTerminator));
+      final text = lines.join(Platform.lineTerminator);
+      // Plugin records, including rotated logs, bypass AppLogger.
+      logFiles['$group.log'] = utf8.encode(
+        defaultTargetPlatform == TargetPlatform.android ? LogSanitizer.maskSecrets(text) : text,
+      );
     }
 
     final snapshot = await _appStateLoggingDataSource.collectSnapshot();

@@ -11,6 +11,11 @@ class LogSanitizer {
     this._securityType = LoggingSecurityType.stripped,
   });
 
+  /// Apply the rules shared by both modes to free text in diagnostic copies.
+  /// The caller still decides which fields may be included in stripped mode.
+  static String maskSecrets(String text) =>
+      const LogSanitizer(securityType: LoggingSecurityType.full).sanitize<String>(text)!;
+
   T? sanitize<T extends Object>(T? value) => _sensitiveDataSanitizer.sanitizePayload(value, _securityType);
 
   Object? sanitizeError(Object? value) {

@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:trusttunnel/common/logging/model/dns_diagnostics.dart';
+import 'package:trusttunnel/common/logging/sanitizer/log_sanitizer.dart';
 import 'package:trusttunnel/common/models/value_data.dart';
 import 'package:trusttunnel/data/model/certificate.dart';
 import 'package:trusttunnel/data/model/tls_authentication_type.dart';
@@ -127,14 +129,14 @@ class ServerData {
   @override
   String toString() =>
       'ServerData('
-      'name: $name, '
+      'name: ${LogSanitizer.maskSecrets(name)}, '
       'ipAddress: $ipAddress, '
       'domain: $domain, '
       'customSni: $customSni, '
-      'username: $username, '
+      'username: ${LogSanitizer.maskSecrets(username)}, '
       'vpnProtocol: $vpnProtocol, '
       'tlsFingerprint: $tlsFingerprint, '
-      'dnsServers: $dnsServers, '
+      'dnsServers: ${DnsDiagnostics.state(dnsServers)}, '
       'routingProfile: $routingProfileId, '
       'selected: $selected,'
       'ipv6: $ipv6,'

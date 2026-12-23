@@ -14,6 +14,7 @@ import 'package:trusttunnel/common/logging/app_logger.dart';
 import 'package:trusttunnel/common/logging/enum/logging_level.dart';
 import 'package:trusttunnel/common/logging/enum/logging_security_type.dart';
 import 'package:trusttunnel/common/logging/observers/logging_controller_observer.dart';
+import 'package:trusttunnel/common/logging/sanitizer/diagnostic_log_storage.dart';
 import 'package:trusttunnel/common/logging/sanitizer/log_sanitizer.dart';
 import 'package:trusttunnel/common/logging/utils/containment_file_util.dart';
 import 'package:trusttunnel/common/platform/windows/protocol_command_builder.dart';
@@ -53,7 +54,7 @@ class InitializationHelperIo extends InitializationHelper {
       directoryName: 'Logs',
     );
 
-    final logStorage = FileLogStorage();
+    final logStorage = defaultTargetPlatform == TargetPlatform.android ? DiagnosticLogStorage() : FileLogStorage();
 
     final fileAppender = FileLogAppender(
       logStorage: logStorage,

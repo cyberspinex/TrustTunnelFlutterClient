@@ -1,3 +1,5 @@
+import 'package:trusttunnel/common/logging/model/dns_diagnostics.dart';
+import 'package:trusttunnel/common/logging/sanitizer/log_sanitizer.dart';
 import 'package:trusttunnel/common/utils/routing_profile_utils.dart';
 import 'package:trusttunnel/common/utils/tls_profile_encoder.dart';
 import 'package:trusttunnel/data/model/routing_profile.dart';
@@ -39,9 +41,8 @@ final class VpnLoggingServerPayload {
   final String domain;
   final String? customSni;
   final String username;
-  final List<String> dnsServers;
-  final VpnLoggingTlsAuthentication tlsAuthentication;
-  final String? certificate;
+  final String dnsServers;
+  final TlsAuthenticationType tlsAuthentication;
   final String vpnProtocol;
   final String tlsProfile;
   final bool allowIpv6Connections;
@@ -54,24 +55,19 @@ final class VpnLoggingServerPayload {
     required this.username,
     required this.dnsServers,
     required this.tlsAuthentication,
-    required this.certificate,
     required this.vpnProtocol,
     required this.tlsProfile,
     required this.allowIpv6Connections,
   });
 
   factory VpnLoggingServerPayload.fromModel(ServerData server) => VpnLoggingServerPayload(
-    name: server.name,
+    name: LogSanitizer.maskSecrets(server.name),
     ipAddress: server.ipAddress,
     domain: server.domain,
     customSni: server.customSni,
-    username: server.username,
-    dnsServers: List.unmodifiable(server.dnsServers),
-    tlsAuthentication: switch (server.tlsAuthenticationType) {
-      TlsAuthenticationType.clientRandom => VpnLoggingClientRandom(value: server.tlsPrefix),
-      TlsAuthenticationType.clientRandomAuthKey => VpnLoggingClientRandomAuthKey(value: server.clientRandomAuthKey),
-    },
-    certificate: server.certificate?.data,
+    username: LogSanitizer.maskSecrets(server.username),
+    dnsServers: DnsDiagnostics.state(server.dnsServers),
+    tlsAuthentication: server.tlsAuthenticationType,
     vpnProtocol: server.vpnProtocol.name,
     tlsProfile: const TlsProfileEncoder()
         .convert(
@@ -88,41 +84,10 @@ final class VpnLoggingServerPayload {
     'customSni': customSni,
     'username': username,
     'dnsServers': dnsServers,
-    ...tlsAuthentication.toJson(),
-    'certificate': certificate,
+    'tlsAuthenticationType': tlsAuthentication.name,
     'vpnProtocol': vpnProtocol,
     'tlsProfile': tlsProfile,
     'allowIpv6Connections': allowIpv6Connections,
-  };
-}
-
-sealed class VpnLoggingTlsAuthentication {
-  final String? value;
-
-  const VpnLoggingTlsAuthentication({required this.value});
-
-  Map<String, Object?> toJson();
-}
-
-final class VpnLoggingClientRandom extends VpnLoggingTlsAuthentication {
-  const VpnLoggingClientRandom({required super.value});
-
-  @override
-  Map<String, Object?> toJson() => {
-    'tlsAuthenticationType': TlsAuthenticationType.clientRandom.name,
-    'clientRandom': value,
-    'clientRandomAuthKey': null,
-  };
-}
-
-final class VpnLoggingClientRandomAuthKey extends VpnLoggingTlsAuthentication {
-  const VpnLoggingClientRandomAuthKey({required super.value});
-
-  @override
-  Map<String, Object?> toJson() => {
-    'tlsAuthenticationType': TlsAuthenticationType.clientRandomAuthKey.name,
-    'clientRandom': null,
-    'clientRandomAuthKey': value,
   };
 }
 
@@ -146,7 +111,7 @@ final class VpnLoggingRoutingProfilePayload {
   /// Copies the profile ID, stored name, mode, and rules into a diagnostic record.
   factory VpnLoggingRoutingProfilePayload.fromModel(RoutingProfile routingProfile) => VpnLoggingRoutingProfilePayload(
     id: routingProfile.id,
-    name: routingProfile.data.name.value,
+    name: LogSanitizer.maskSecrets(routingProfile.data.name.value),
     mode: routingProfile.data.defaultMode.name,
     bypassRules: List.unmodifiable(routingProfile.data.bypassRules),
     vpnRules: List.unmodifiable(routingProfile.data.vpnRules),

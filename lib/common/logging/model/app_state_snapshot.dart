@@ -1,6 +1,8 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
+import 'package:trusttunnel/common/logging/model/dns_diagnostics.dart';
 import 'package:trusttunnel/common/logging/model/logging_settings.dart';
+import 'package:trusttunnel/common/logging/sanitizer/log_sanitizer.dart';
 import 'package:trusttunnel/common/utils/routing_profile_utils.dart';
 import 'package:trusttunnel/data/database/app_database.dart' as db;
 import 'package:trusttunnel/data/model/certificate.dart';
@@ -170,7 +172,7 @@ final class SelectedServerSnapshot {
     required bool includeSensitiveData,
   }) => SelectedServerSnapshot(
     id: server.id,
-    name: server.serverData.name,
+    name: LogSanitizer.maskSecrets(server.serverData.name),
     vpnProtocol: server.serverData.vpnProtocol.name,
     routingProfileId: server.serverData.routingProfileId,
     fullServer: includeSensitiveData ? ServerSnapshot.fromServer(server) : null,
@@ -195,13 +197,11 @@ final class ServerSnapshot {
   final String? customSni;
   final String username;
   final String vpnProtocol;
-  final List<String> dnsServers;
+  final List<String> dnsTypes;
   final String routingProfileId;
   final bool selected;
   final bool ipv6;
-  final String? tlsPrefix;
   final String tlsAuthenticationType;
-  final String? clientRandomAuthKey;
   final CertificateSnapshot? certificate;
 
   const ServerSnapshot({
@@ -212,31 +212,27 @@ final class ServerSnapshot {
     required this.customSni,
     required this.username,
     required this.vpnProtocol,
-    required this.dnsServers,
+    required this.dnsTypes,
     required this.routingProfileId,
     required this.selected,
     required this.ipv6,
-    required this.tlsPrefix,
     required this.tlsAuthenticationType,
-    required this.clientRandomAuthKey,
     required this.certificate,
   });
 
   factory ServerSnapshot.fromServer(Server server) => ServerSnapshot(
     id: server.id,
-    name: server.serverData.name,
+    name: LogSanitizer.maskSecrets(server.serverData.name),
     ipAddress: server.serverData.ipAddress,
     domain: server.serverData.domain,
     customSni: server.serverData.customSni,
-    username: server.serverData.username,
+    username: LogSanitizer.maskSecrets(server.serverData.username),
     vpnProtocol: server.serverData.vpnProtocol.name,
-    dnsServers: server.serverData.dnsServers,
+    dnsTypes: DnsDiagnostics.types(server.serverData.dnsServers),
     routingProfileId: server.serverData.routingProfileId,
     selected: server.serverData.selected,
     ipv6: server.serverData.ipv6,
-    tlsPrefix: server.serverData.tlsPrefix,
     tlsAuthenticationType: server.serverData.tlsAuthenticationType.name,
-    clientRandomAuthKey: server.serverData.clientRandomAuthKey,
     certificate: server.serverData.certificate == null
         ? null
         : CertificateSnapshot.fromCertificate(server.serverData.certificate!),
@@ -250,13 +246,12 @@ final class ServerSnapshot {
     'customSni': customSni,
     'username': username,
     'vpnProtocol': vpnProtocol,
-    'dnsServers': dnsServers,
+    'dnsCount': dnsTypes.length,
+    'dnsTypes': dnsTypes,
     'routingProfileId': routingProfileId,
     'selected': selected,
     'ipv6': ipv6,
-    'tlsPrefix': tlsPrefix,
     'tlsAuthenticationType': tlsAuthenticationType,
-    'clientRandomAuthKey': clientRandomAuthKey,
     'certificate': certificate?.toJson(),
   };
 }
@@ -270,7 +265,7 @@ final class CertificateSnapshot {
   });
 
   factory CertificateSnapshot.fromCertificate(Certificate certificate) => CertificateSnapshot(
-    name: certificate.name,
+    name: LogSanitizer.maskSecrets(certificate.name),
   );
 
   JsonMap toJson() => {
@@ -334,7 +329,7 @@ final class RoutingProfileSnapshot {
     required bool includeRules,
   }) => RoutingProfileSnapshot(
     id: profile.id,
-    name: profile.data.name.value,
+    name: LogSanitizer.maskSecrets(profile.data.name.value),
     mode: profile.data.defaultMode.name,
     bypassRulesCount: profile.data.bypassRules.length,
     vpnRulesCount: profile.data.vpnRules.length,
