@@ -59,18 +59,36 @@ jobs:
         env:
           GPR_KEY: ${{ github.token }}
           ORG_GRADLE_PROJECT_unsignedControlBuild: 'true'
+          NAVQS_VERSION: '0.4.0'
         run: |
           set -euo pipefail
-          version=$((2 * GITHUB_RUN_NUMBER - 1))
-          version_code=$((2000 + version))
-          test "$version_code" -gt 2031
+          version_name=${NAVQS_VERSION:?Missing NAVQS semantic version}
+          if [[ ! "$version_name" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid NAVQS version: expected MAJOR.MINOR.PATCH" >&2
+            exit 1
+          fi
+          # Each new run of this workflow has a higher run number; retries reuse it.
+          # Bound the input before arithmetic and keep the Android code within 2100000000.
+          if [[ ! "${GITHUB_RUN_NUMBER:-}" =~ ^[1-9][0-9]{0,9}$ ]] || (( GITHUB_RUN_NUMBER > 1049999000 )); then
+            echo "Invalid Android build run number" >&2
+            exit 1
+          fi
+          build_number=$((2 * GITHUB_RUN_NUMBER - 1))
+          # Flutter adds the ARM64 split offset; do not pass it as part of build-number.
+          version_code=$((2000 + build_number))
+          # Highest previously issued Android code: 2033 (run 17).
+          if (( version_code <= 2033 )); then
+            echo "Android versionCode must exceed the pre-SemVer maximum (2033)" >&2
+            exit 1
+          fi
+          echo "NAVQS $version_name (versionCode $version_code), run $GITHUB_RUN_NUMBER attempt $GITHUB_RUN_ATTEMPT, source $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           flutter build apk --release --no-pub --split-per-abi --target-platform android-arm64 \
-            --build-name "0.0.0-navqs.$version" --build-number "$version"
+            --build-name "$version_name" --build-number "$build_number"
           mkdir -p unsigned
-          apk="unsigned/TrustTunnel-NAVQS-arm64-$version.apk"
+          apk="unsigned/TrustTunnel-NAVQS-arm64-$version_name.apk"
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.adguard.trusttunnel.control' versionCode='$version_code' versionName='0.0.0-navqs.$version'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.adguard.trusttunnel.control' versionCode='$version_code' versionName='$version_name'" "$RUNNER_TEMP/badging"
           grep -Fx "application-label:'TrustTunnel NAVQS'" "$RUNNER_TEMP/badging"
           grep -F "launchable-activity: name='com.adguard.trusttunnel.MainActivity'" "$RUNNER_TEMP/badging"
           python3 .github/scripts/verify-app-vpn-apk.py "$apk"
