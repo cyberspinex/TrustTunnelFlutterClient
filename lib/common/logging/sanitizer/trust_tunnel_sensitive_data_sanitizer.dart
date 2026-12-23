@@ -85,6 +85,8 @@ class TrustTunnelSensitiveDataSanitizer {
 
   // Bare resolver URLs also occur in plugin errors without a field name.
   static final _links = RegExp(r'(?:tt|trusttunnel|https?|tls|quic|h3|sdns)://\S+', caseSensitive: false);
+  static final _unquotedDnsList = RegExp(r'\[[ \t]*[^\s"\]]');
+  static final _lineBreak = RegExp(r'[\r\n]');
 
   const TrustTunnelSensitiveDataSanitizer();
 
@@ -210,7 +212,10 @@ class TrustTunnelSensitiveDataSanitizer {
       final valueStart = match.end;
       // Commas and parentheses in an unquoted resolver path are URI data,
       // not necessarily the boundary of the field being masked.
-      final valueEnd = _links.matchAsPrefix(value, valueStart)?.end ?? scanner.valueEndFrom(valueStart);
+      final valueEnd =
+          (keyMatcher == _dnsMatcher ? _legacyDnsEnd(value, valueStart) : null) ??
+          _links.matchAsPrefix(value, valueStart)?.end ??
+          scanner.valueEndFrom(valueStart);
 
       result
         ..write(value.substring(offset, match.start))
@@ -223,6 +228,19 @@ class TrustTunnelSensitiveDataSanitizer {
     result.write(value.substring(offset));
 
     return result.toString();
+  }
+
+  // Legacy ServerData printed an unquoted list. A URI can contain even
+  // "], " and the stripped writer could leave its suffix after "Custom".
+  // Neither form has a reliable field delimiter. These records are single
+  // lines, so discard the rest of this line without consuming the next one.
+  // Quoted JSON arrays and empty lists retain the normal collection scanner.
+  int? _legacyDnsEnd(String text, int start) {
+    if (!text.startsWith(_unquotedDnsList, start) && !text.startsWith(DnsDiagnostics.customState, start)) {
+      return null;
+    }
+    final end = text.indexOf(_lineBreak, start);
+    return end < 0 ? text.length : end;
   }
 
   List<_SensitiveKeyMatcher> _keyMatchersFor(LoggingSecurityType securityType) => [
