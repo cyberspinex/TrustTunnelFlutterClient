@@ -1,0 +1,132 @@
+name: NAVQS ARM32 isolated diagnostics (unsigned only)
+on:
+  push:
+    branches: [diag/navqs-arm32-20261230]
+    paths:
+      - '.github/workflows/navqs-arm32-diagnostics.yml'
+      - '.github/scripts/navqs-arm32-diagnostics/**'
+permissions: {}
+concurrency:
+  group: navqs-arm32-diagnostics
+  cancel-in-progress: false
+jobs:
+  diagnostics:
+    if: github.repository == 'cyberspinex/TrustTunnelFlutterClient' && github.ref == 'refs/heads/diag/navqs-arm32-20261230' && github.event_name == 'push' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SOURCE_SHA: 3c69493ec1037a52c0fc0d1425818df77ee97fd0
+      ADAPTER_SHA: 725e581555dca35cdbeef9e0e30f78c45ff68aba
+      FLUTTER_SHA: 737ba8f885dc774b53b442759999a312c9461e4e
+      NAVQS_VERSION: '0.4.1'
+      NAVQS_CODE: '2037'
+      ORG_GRADLE_PROJECT_unsignedControlBuild: 'true'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          path: controller
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          path: source
+          persist-credentials: false
+      - name: Verify isolation and set up tools
+        env:
+          PUSHED_SHA: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          test "$(git -C controller rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_SHA" = "$PUSHED_SHA"
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(cat source/android/app-vpn-sdk.rev)" = "$ADAPTER_SHA"
+          test -z "$(git -C source status --porcelain)"
+          mkdir -p "$GITHUB_WORKSPACE/diagnostics-output"
+          printf 'controller=%s\nsource=%s\nadapter=%s\nrun=%s\nattempt=%s\nversion=%s\ncode=%s\n' "$GITHUB_SHA" "$SOURCE_SHA" "$ADAPTER_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$NAVQS_VERSION" "$NAVQS_CODE" > diagnostics-output/provenance.txt
+          git clone --quiet --depth=1 --branch 3.47.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_SHA"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$RUNNER_TEMP/flutter" >> "$GITHUB_ENV"
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/navqs-gradle" >> "$GITHUB_ENV"
+          echo "PUB_CACHE=$RUNNER_TEMP/navqs-pub-cache" >> "$GITHUB_ENV"
+      - name: Prepare Android tools and locked root dependencies
+        working-directory: source
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/diagnostics-output"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-35" "build-tools;36.0.0" "ndk;29.0.14206865" "ndk;28.2.13676358" "cmake;3.22.1"
+          flutter config --no-analytics
+          flutter precache --android
+          { flutter --version; dart --version; java -version; cat android/gradle/wrapper/gradle-wrapper.properties; } > "$out/tool-versions.txt" 2>&1
+          cp pubspec.lock "$out/pubspec.lock.before"
+          make init 2>&1 | tee "$out/make-init.log"
+          cp pubspec.lock "$out/pubspec.lock.after"
+          sha256sum "$out"/pubspec.lock.* > "$out/lock-sha256.txt"
+          diff -u "$out/pubspec.lock.before" "$out/pubspec.lock.after" > "$out/pubspec-lock.diff"
+          flutter pub deps --style=compact > "$out/flutter-deps.txt"
+          git diff --binary > "$out/generated-source.diff"
+          printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
+      - name: Prepare both pinned engine ABIs and compile adapter
+        working-directory: source
+        env:
+          GPR_KEY: ${{ github.token }}
+          RUN_APP_VPN_TESTS: 'false'
+        run: |
+          set -euo pipefail
+          export DIAG_OUT="$GITHUB_WORKSPACE/diagnostics-output"
+          python3 "$GITHUB_WORKSPACE/controller/.github/scripts/navqs-arm32-diagnostics/patch_prepare.py"
+          git diff -- .github/scripts/prepare-app-vpn-sdk.sh > "$DIAG_OUT/temporary-adapter.diff"
+          make prepare-android-app-vpn 2>&1 | tee "$DIAG_OUT/adapter-build.log"
+          python3 "$GITHUB_WORKSPACE/controller/.github/scripts/navqs-arm32-diagnostics/collect.py" adapter
+      - name: Resolve release graph and verify actual DataStore AAR
+        working-directory: source/android
+        env:
+          GPR_KEY: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DIAG_OUT="$GITHUB_WORKSPACE/diagnostics-output"
+          init="$GITHUB_WORKSPACE/controller/.github/scripts/navqs-arm32-diagnostics/resolve.gradle"
+          gradle_args=(--console=plain -Ptarget-platform=android-arm,android-arm64 -Pforce-version-code-ignoring-abi=true)
+          ./gradlew "${gradle_args[@]}" :app:dependencies --configuration releaseRuntimeClasspath > "$DIAG_OUT/releaseRuntimeClasspath.txt" 2>&1
+          ./gradlew "${gradle_args[@]}" :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency datastore-core > "$DIAG_OUT/datastore-insight.txt" 2>&1
+          ./gradlew "${gradle_args[@]}" :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency trusttunnel-client-android > "$DIAG_OUT/adapter-insight.txt" 2>&1
+          ./gradlew "${gradle_args[@]}" -I "$init" :app:navqsDiagnosticArtifacts > "$DIAG_OUT/resolution.log" 2>&1
+          cd ..
+          python3 "$GITHUB_WORKSPACE/controller/.github/scripts/navqs-arm32-diagnostics/collect.py" graph
+      - name: Build two unsigned APKs from the same source
+        working-directory: source
+        env:
+          GPR_KEY: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/diagnostics-output"
+          test "$ORG_GRADLE_PROJECT_unsignedControlBuild" = true
+          cmp pubspec.lock "$out/pubspec.lock.before"
+          start=$(date +%s)
+          flutter build apk --release --no-pub --split-per-abi \
+            --target-platform android-arm,android-arm64 \
+            --android-project-arg=force-version-code-ignoring-abi=true \
+            --build-name "$NAVQS_VERSION" --build-number "$NAVQS_CODE" 2>&1 | tee "$out/flutter-build.log"
+          echo "build_seconds=$(($(date +%s)-start))" >> "$out/provenance.txt"
+      - name: Capture outputs, native intermediates and unsigned status
+        if: always()
+        working-directory: source
+        run: |
+          set -euo pipefail
+          export DIAG_OUT="$GITHUB_WORKSPACE/diagnostics-output"
+          python3 "$GITHUB_WORKSPACE/controller/.github/scripts/navqs-arm32-diagnostics/collect.py" capture
+      - name: Preserve diagnostic evidence only (not installable releases)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: navqs-arm32-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: diagnostics-output/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

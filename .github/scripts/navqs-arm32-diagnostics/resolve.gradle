@@ -1,0 +1,15 @@
+// Read-only enumeration of actual resolved release artifacts, not just declared versions.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    app.tasks.register('navqsDiagnosticArtifacts') {
+        doLast {
+            def cfg = app.configurations.getByName('releaseRuntimeClasspath')
+            def out = new File(System.getenv('DIAG_OUT'), 'resolved-artifacts.tsv')
+            out.withWriter('UTF-8') { writer ->
+                cfg.resolvedConfiguration.resolvedArtifacts.toList().sort { it.moduleVersion.id.toString() + it.file.name }.each { a ->
+                    writer.writeLine("${a.moduleVersion.id}\t${a.file.canonicalPath}")
+                }
+            }
+        }
+    }
+}
