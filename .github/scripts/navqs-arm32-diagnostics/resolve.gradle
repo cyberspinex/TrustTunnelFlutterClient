@@ -1,6 +1,16 @@
 // Read-only enumeration of actual resolved release artifacts, not just declared versions.
-gradle.projectsEvaluated {
-    def app = gradle.rootProject.project(':app')
+// The init script is also evaluated in Flutter's included Gradle build.
+def workspace = System.getenv('GITHUB_WORKSPACE')
+if (!workspace?.trim()) {
+    throw new GradleException('GITHUB_WORKSPACE is required for Android diagnostics')
+}
+def androidRoot = new File(workspace, 'source/android').canonicalFile
+gradle.projectsEvaluated { evaluatedGradle ->
+    def root = evaluatedGradle.rootProject
+    if (root.projectDir.canonicalFile != androidRoot) {
+        return
+    }
+    def app = root.project(':app')
     app.tasks.register('navqsDiagnosticArtifacts') {
         doLast {
             def cfg = app.configurations.getByName('releaseRuntimeClasspath')
