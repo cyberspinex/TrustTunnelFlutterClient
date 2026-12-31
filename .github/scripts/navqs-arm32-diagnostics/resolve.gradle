@@ -1,4 +1,13 @@
-// Read-only enumeration of actual resolved release artifacts, not just declared versions.
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+// Read-only enumeration of the two raw AARs required by collect.py graph.
+// Keep the full release graph and do not resolve unrelated AGP secondary artifacts.
 // The init script is also evaluated in Flutter's included Gradle build.
 def workspace = System.getenv('GITHUB_WORKSPACE')
 if (!workspace?.trim()) {
@@ -13,12 +22,74 @@ gradle.projectsEvaluated { evaluatedGradle ->
     def app = root.project(':app')
     app.tasks.register('navqsDiagnosticArtifacts') {
         doLast {
+            def outputDir = System.getenv('DIAG_OUT')
+            if (!outputDir?.trim()) {
+                throw new GradleException('DIAG_OUT is required for Android diagnostics')
+            }
+            def out = new File(outputDir, 'resolved-artifacts.tsv').toPath()
+            // Never retain an apparently valid TSV from a failed previous invocation.
+            Files.deleteIfExists(out)
             def cfg = app.configurations.getByName('releaseRuntimeClasspath')
-            def out = new File(System.getenv('DIAG_OUT'), 'resolved-artifacts.tsv')
-            out.withWriter('UTF-8') { writer ->
-                cfg.resolvedConfiguration.resolvedArtifacts.toList().sort { it.moduleVersion.id.toString() + it.file.name }.each { a ->
-                    writer.writeLine("${a.moduleVersion.id}\t${a.file.canonicalPath}")
+            def targets = [
+                'androidx.datastore:datastore-core-android',
+                'com.adguard.trusttunnel:trusttunnel-client-android'
+            ] as Set
+            def key = { ModuleComponentIdentifier id -> "${id.group}:${id.module}".toString() }
+            def isTarget = { id ->
+                id instanceof ModuleComponentIdentifier && targets.contains(key(id))
+            }
+
+            // Filtering artifact files must not conceal unresolved dependencies in the graph.
+            def graph = cfg.incoming.resolutionResult
+            def unresolved = graph.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+            if (!unresolved.isEmpty()) {
+                throw new GradleException(
+                    'Unresolved dependencies in releaseRuntimeClasspath: ' +
+                        unresolved.collect { it.attempted.displayName }.unique().sort().join(', '),
+                    unresolved.first().failure
+                )
+            }
+            def selected = graph.allComponents.collect { it.id }.findAll(isTarget)
+            targets.each { target ->
+                if (selected.count { key(it) == target } != 1) {
+                    throw new GradleException("Expected exactly one selected module for ${target}: ${selected}")
                 }
+            }
+
+            // Artifact selection only; no variant reselection or changes to the configuration.
+            def view = cfg.incoming.artifactView { v ->
+                v.componentFilter { id -> isTarget(id) }
+                v.attributes { attrs ->
+                    attrs.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'aar')
+                }
+                v.lenient(false)
+            }
+            def artifacts = view.artifacts.artifacts.toList()
+            targets.each { target ->
+                def expected = selected.find { key(it) == target }
+                def matches = artifacts.findAll { it.id.componentIdentifier == expected }
+                if (matches.size() != 1) {
+                    throw new GradleException("Expected exactly one raw AAR for ${expected}, found ${matches.size()}")
+                }
+                def f = matches[0].file
+                if (!f.isFile() || !f.name.endsWith('.aar')) {
+                    throw new GradleException("Expected a raw AAR file for ${expected}: ${f}")
+                }
+            }
+            if (artifacts.size() != targets.size()) {
+                throw new GradleException("Unexpected artifacts in diagnostic AAR view: ${artifacts}")
+            }
+            def rows = artifacts.collect { artifact ->
+                def id = artifact.id.componentIdentifier
+                "${id.group}:${id.module}:${id.version}\t${artifact.file.canonicalPath}".toString()
+            }.sort()
+            // Publish only after all selection and existence checks have succeeded.
+            def tmp = Files.createTempFile(out.parent, 'resolved-artifacts-', '.tmp')
+            try {
+                Files.write(tmp, rows, StandardCharsets.UTF_8)
+                Files.move(tmp, out, StandardCopyOption.ATOMIC_MOVE)
+            } finally {
+                Files.deleteIfExists(tmp)
             }
         }
     }
