@@ -84,6 +84,45 @@ jobs:
           git diff -- .github/scripts/prepare-app-vpn-sdk.sh > "$DIAG_OUT/temporary-adapter.diff"
           make prepare-android-app-vpn 2>&1 | tee "$DIAG_OUT/adapter-build.log"
           python3 "$GITHUB_WORKSPACE/controller/.github/scripts/navqs-arm32-diagnostics/collect.py" adapter
+      - name: Prepare and verify pinned Gradle Wrapper
+        working-directory: source/android
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/diagnostics-output"
+          log="$out/wrapper-preparation.log"
+          exec 3>&1
+          exec > "$log" 2>&1
+          trap 'cat "$log" >&3' EXIT
+          fail() { echo "Gradle Wrapper: $*" >&2; exit 1; }
+          sdk_wrapper="$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper"
+          properties=gradle/wrapper/gradle-wrapper.properties
+          files=(gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar)
+          printf 'flutter=%s\nwrapper_source=%s\n' "$FLUTTER_SHA" "$sdk_wrapper"
+          test "$(git -C "$FLUTTER_ROOT" rev-parse HEAD)" = "$FLUTTER_SHA" || fail "unexpected Flutter revision"
+          test -f "$properties" && test -r "$properties" && test -s "$properties" || fail "missing or unreadable project file: $properties"
+          cp "$properties" "$out/gradle-wrapper.properties.before"
+          git show "HEAD:android/$properties" | cmp - "$properties" || fail "project properties differ from checked-out source"
+          grep -Fxq 'distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-all.zip' "$properties" || fail "unexpected Gradle distribution URL (expected 8.14.3)"
+          # Flutter injects missing files from this SDK artifact without overwriting existing files.
+          for file in "${files[@]}"; do
+            test -f "$sdk_wrapper/$file" && test -r "$sdk_wrapper/$file" && test -s "$sdk_wrapper/$file" || fail "missing, empty or unreadable SDK file: $sdk_wrapper/$file"
+          done
+          for file in "${files[@]}"; do
+            if [ ! -e "$file" ]; then
+              mkdir -p "$(dirname "$file")"
+              cp "$sdk_wrapper/$file" "$file"
+            fi
+            test -f "$file" && test -r "$file" && test -s "$file" || fail "missing, empty or unreadable project file: $file"
+            cmp "$sdk_wrapper/$file" "$file" || fail "project Wrapper differs from pinned SDK: $file"
+          done
+          chmod +x gradlew
+          test -x gradlew || fail "gradlew is not executable"
+          cmp "$out/gradle-wrapper.properties.before" "$properties" || fail "project properties changed during preparation"
+          sha256sum "$sdk_wrapper/gradlew" "$sdk_wrapper/gradlew.bat" "$sdk_wrapper/gradle/wrapper/gradle-wrapper.jar" "${files[@]}" "$out/gradle-wrapper.properties.before" "$properties"
+          ./gradlew --version 2>&1 | tee "$out/gradle-wrapper-version.txt" || fail "gradlew --version failed"
+          grep -Fxq 'Gradle 8.14.3' "$out/gradle-wrapper-version.txt" || fail "unexpected Gradle version (expected 8.14.3)"
+          cmp "$out/gradle-wrapper.properties.before" "$properties" || fail "project properties changed after version check"
+          echo "Gradle Wrapper preparation and version check passed"
       - name: Resolve release graph and verify actual DataStore AAR
         working-directory: source/android
         env:
