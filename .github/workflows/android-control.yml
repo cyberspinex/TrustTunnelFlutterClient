@@ -5,16 +5,197 @@ on:
     branches: [build/navqs-sync-20261210]
 
 permissions: {}
+concurrency:
+  group: navqs-android-control-issuance
+  cancel-in-progress: false
+
+env:
+  NAVQS_VERSION: '0.4.1'
+  ADAPTER_SHA: 725e581555dca35cdbeef9e0e30f78c45ff68aba
+  FLUTTER_SHA: 737ba8f885dc774b53b442759999a312c9461e4e
+  TRUSTED_SIGN_SHA: 1c33a1c61568f650912eea499fd9f39d3bd691c5
+  LOCK_SHA256: 87321e51ccf74c4f2cd15541f35bb3dad88c3a03773811365d0490ee29ecfb8c
 
 jobs:
   build:
-    if: github.repository == 'cyberspinex/TrustTunnelFlutterClient' && !github.event.deleted
+    if: github.repository == 'cyberspinex/TrustTunnelFlutterClient' && github.ref == 'refs/heads/build/navqs-sync-20261210' && github.event_name == 'push' && !github.event.deleted
     permissions:
       contents: read
       packages: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    outputs:
+      unsigned_manifest_sha256: ${{ steps.seal.outputs.unsigned_manifest_sha256 }}
+      evidence_sha256: ${{ steps.seal.outputs.evidence_sha256 }}
+      inputs_sha256: ${{ steps.seal.outputs.inputs_sha256 }}
     steps:
+      # Owner's issuance record is independent of the artifacts. It must be
+      # confirmed for this exact source and expected run BEFORE the release push.
+      # Missing/stale record or API response is a hard failure, never a fallback M.
+      - &refresh_context
+        name: Verify live release identity and owner issuance record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSHED_SHA: ${{ github.event.after }}
+          OWNER_APPROVAL: ${{ vars.NAVQS_RELEASE_APPROVAL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import urllib.parse
+          import urllib.request
+
+          env = os.environ
+          repo = 'cyberspinex/TrustTunnelFlutterClient'
+          branch = 'build/navqs-sync-20261210'
+          ref = 'refs/heads/' + branch
+          path = '.github/workflows/android-control.yml'
+          workflow_id = 422990474
+          def require(condition, reason):
+              if not condition:
+                  raise SystemExit('NAVQS release context: ' + reason)
+          def number(value, lower, upper):
+              require(type(value) is int and lower <= value <= upper, 'invalid integer')
+              return value
+          def env_number(key, upper):
+              value = env[key]
+              require(re.fullmatch(r'[1-9][0-9]*', value) and len(value) <= len(str(upper)), 'invalid ' + key)
+              return number(int(value), 1, upper)
+          def no_duplicates(pairs):
+              result = {}
+              for key, value in pairs:
+                  require(key not in result, 'duplicate owner/API JSON key')
+                  result[key] = value
+              return result
+          def canonical(value):
+              return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+          require(env['GITHUB_REPOSITORY'] == repo and env['GITHUB_REF'] == ref
+                  and env['GITHUB_EVENT_NAME'] == 'push', 'wrong repository/ref/event')
+          sha = env['GITHUB_SHA']
+          require(re.fullmatch(r'[0-9a-f]{40}', sha) and sha == env['PUSHED_SHA']
+                  and sha == env['GITHUB_WORKFLOW_SHA']
+                  and env['GITHUB_WORKFLOW_REF'] == repo + '/' + path + '@' + ref,
+                  'pushed SHA or workflow source differs')
+          run_id = env_number('GITHUB_RUN_ID', 2**63 - 1)
+          run_number = env_number('GITHUB_RUN_NUMBER', 1049999000)
+          attempt = env_number('GITHUB_RUN_ATTEMPT', 2**63 - 1)
+          version = env['NAVQS_VERSION']
+          require(re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version), 'invalid version')
+          require(env.get('OWNER_APPROVAL'), 'NAVQS_RELEASE_APPROVAL is missing')
+          owner = json.loads(env['OWNER_APPROVAL'], object_pairs_hook=no_duplicates)
+          require(isinstance(owner, dict) and set(owner) == {
+              'schema', 'sha', 'version', 'run_number', 'max_issued_code',
+              'previous_run_number', 'previous_run_id', 'previous_attempt'
+          }, 'invalid owner record fields')
+          require(type(owner['schema']) is int and owner['schema'] == 1
+                  and owner['sha'] == sha and owner['version'] == version
+                  and number(owner['run_number'], 1, 1049999000) == run_number,
+                  'owner approval does not match this candidate/run')
+          max_issued = number(owner['max_issued_code'], 2035, 2100000000)
+          previous_number = number(owner['previous_run_number'], 18, 1049999000)
+          previous_id = number(owner['previous_run_id'], 1, 2**63 - 1)
+          require(run_number == previous_number + 1 and run_id != previous_id,
+                  'unexpected run sequence; refresh owner issuance record')
+          require(env['GITHUB_API_URL'] == 'https://api.github.com', 'unexpected API origin')
+          base = env['GITHUB_API_URL'] + '/repos/' + repo
+          def get(endpoint):
+              request = urllib.request.Request(base + endpoint, headers={
+                  'Authorization': 'Bearer ' + env['GH_TOKEN'],
+                  'Accept': 'application/vnd.github+json',
+                  'X-GitHub-Api-Version': '2022-11-28',
+              })
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.load(response, object_pairs_hook=no_duplicates)
+          workflow = get('/actions/workflows/' + str(workflow_id))
+          require(workflow['id'] == workflow_id and workflow['path'] == path
+                  and workflow['state'] == 'active', 'wrong or inactive workflow')
+          def identity(run):
+              require(run['workflow_id'] == workflow_id and run['path'] == path
+                      and run['head_branch'] == branch and run['event'] == 'push'
+                      and run['head_repository']['full_name'] == repo
+                      and run['repository']['full_name'] == repo,
+                      'unexpected run provenance')
+              return {'repository': repo, 'ref': ref, 'event': 'push', 'workflow_id': workflow_id,
+                      'run_id': run['id'], 'run_number': run['run_number'],
+                      'run_attempt': run['run_attempt'], 'sha': run['head_sha']}
+          expected = {'repository': repo, 'ref': ref, 'event': 'push', 'workflow_id': workflow_id,
+                      'run_id': run_id, 'run_number': run_number, 'run_attempt': attempt, 'sha': sha}
+          current = get('/actions/runs/' + str(run_id))
+          require(identity(current) == expected and current['status'] == 'in_progress',
+                  'API current run differs or is not in progress')
+          # Do not infer the maximum from only the first result/page.
+          runs = []
+          total = None
+          for page in range(1, 101):
+              result = get(f'/actions/workflows/{workflow_id}/runs?per_page=100&page={page}')
+              if total is None:
+                  total = result['total_count']
+              require(result['total_count'] == total, 'run history changed during pagination')
+              runs.extend(result['workflow_runs'])
+              if len(runs) >= total:
+                  break
+              require(len(result['workflow_runs']) == 100, 'incomplete run history')
+          require(len(runs) == total and len({r['id'] for r in runs}) == total
+                  and len({r['run_number'] for r in runs}) == total,
+                  'incomplete or conflicting run history')
+          latest = max(runs, key=lambda r: r['run_number'])
+          require(identity(latest) == expected, 'not the newest workflow run/attempt')
+          earlier = [r for r in runs if r['id'] != run_id]
+          require(earlier and all(r['status'] == 'completed' for r in earlier), 'competing run')
+          prior = max(earlier, key=lambda r: r['run_number'])
+          require(prior['id'] == previous_id and prior['run_number'] == previous_number,
+                  'owner history does not match live API')
+          # A successful run since the known common-code baseline is at least
+          # a potentially issued pair, even if an owner record omitted it.
+          for r in earlier:
+              if r['run_number'] >= 18 and r['conclusion'] == 'success':
+                  require(max_issued >= 2000 + 2 * r['run_number'] - 1,
+                          'owner maximum below a prior successful run')
+          head = get('/git/ref/heads/' + urllib.parse.quote(branch, safe='/'))['object']['sha']
+          require(head == sha, 'stale source branch')
+
+          # Fingerprint of the immutable reviewed build recipe, not of mutable artifact metadata.
+          inputs = hashlib.sha256(canonical({
+              'source': sha, 'adapter': env['ADAPTER_SHA'], 'flutter': env['FLUTTER_SHA'],
+              'trusted_sign': env['TRUSTED_SIGN_SHA'], 'lock': env['LOCK_SHA256'],
+              'upstream_aar': '4d9b8c6c820ce2605e1e470472b14786d1f5b917e3edda7f964dfcc0244cdfb0',
+              'build_tools': '36.0.0', 'ndk': '29.0.14206865', 'jni_ndk': '28.2.13676358',
+              'cmake': '3.22.1', 'java_major': 17,
+          })).hexdigest()
+          previous_attempt = owner['previous_attempt']
+          if attempt == 1:
+              require(previous_attempt is None, 'unexpected previous attempt')
+          else:
+              # A retry needs a fresh owner record from the preceding attempt.
+              prev = get(f'/actions/runs/{run_id}/attempts/{attempt - 1}')
+              require(identity(prev) == (expected | {'run_attempt': attempt - 1})
+                      and prev['status'] == 'completed' and prev['conclusion'] in ('failure', 'cancelled', 'timed_out'),
+                      'previous attempt not eligible for retry; retain issued bytes')
+              require(previous_attempt == {'identity': identity(prev), 'version': version, 'inputs_sha256': inputs},
+                      'retry lacks the same verified immutable inputs')
+              artifacts = get(f'/actions/runs/{run_id}/artifacts?per_page=100')
+              require(artifacts['total_count'] == len(artifacts['artifacts']), 'incomplete retry artifact history')
+              prefix = f'TrustTunnel-NAVQS-arm32-arm64-{run_id}-'
+              require(not any(a['name'].startswith(prefix) for a in artifacts['artifacts']),
+                      'a signed complete artifact already exists; retrieve retained bytes')
+          guard = {'schema': 1, 'max_issued_code': max_issued, 'latest_run': expected,
+                   'highest_seen_run_number': run_number, 'highest_seen_run_id': run_id,
+                   'branch_head_sha': head, 'previous_attempt': previous_attempt}
+          root = Path(env['RUNNER_TEMP']) / 'navqs-context'
+          root.mkdir(mode=0o700, exist_ok=True)
+          for name, value in [('identity.json', expected), ('guard.json', guard)]:
+              (root / name).write_bytes(canonical(value) + b'\n')
+          with open(env['GITHUB_ENV'], 'a') as out:
+              print('NAVQS_INPUTS_SHA=' + inputs, file=out)
+          print(f'Checked live workflow {workflow_id}, run {run_id}/{run_number}, attempt {attempt}, source {sha}')
+          PY
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -27,107 +208,344 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$GITHUB_SHA" = "$PUSHED_SHA"
-          test "$(cat android/app-vpn-sdk.rev)" = 725e581555dca35cdbeef9e0e30f78c45ff68aba
+          test "$(cat android/app-vpn-sdk.rev)" = "$ADAPTER_SHA"
+          test "$(git hash-object .github/scripts/sign-android-control.sh)" = 29551518337f82321c9070f6f633b319ca32e0cf
+          test "$(git hash-object .github/scripts/navqs-android-version.py)" = 63a1dd7139d724037fad0943222c40159b269121
+          printf '%s  pubspec.lock\n' "$LOCK_SHA256" | sha256sum --check --strict
+          test -z "$(git status --porcelain)"
           echo "Building TrustTunnel NAVQS from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Plan the single two-ABI build
+        run: |
+          set -euo pipefail
+          meta="$RUNNER_TEMP/navqs-context"
+          python3 -I -B .github/scripts/navqs-android-version.py plan \
+            --identity "$meta/identity.json" --guard "$meta/guard.json" \
+            --version "$NAVQS_VERSION" --inputs-sha256 "$NAVQS_INPUTS_SHA" > "$meta/plan.json"
 
       - name: Set up Flutter 3.47.8 and Java 17
         run: |
           set -euo pipefail
           git clone --quiet --depth=1 --branch 3.47.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = 737ba8f885dc774b53b442759999a312c9461e4e
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_SHA"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/navqs-gradle" >> "$GITHUB_ENV"
+          echo "PUB_CACHE=$RUNNER_TEMP/navqs-pub-cache" >> "$GITHUB_ENV"
 
       - name: Prepare Android tools and generate sources
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-35" "build-tools;36.0.0" "ndk;29.0.14206865" "ndk;28.2.13676358" "cmake;3.22.1"
           flutter config --no-analytics
           flutter precache --android
           make init
+          printf '%s  pubspec.lock\n' "$LOCK_SHA256" | sha256sum --check --strict
 
-      - name: Build the pinned App VPN Android adapter
+      - name: Build the pinned App VPN Android adapter for both ABI
         env:
           GPR_KEY: ${{ github.token }}
           RUN_APP_VPN_TESTS: 'false'
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
+          set -euo pipefail
           make prepare-android-app-vpn
 
-      - name: Build and verify the ARM64 candidate APK
+      - name: Build both unsigned APKs with one Flutter invocation
         env:
           GPR_KEY: ${{ github.token }}
-          ORG_GRADLE_PROJECT_unsignedControlBuild: 'true'
-          NAVQS_VERSION: '0.4.0'
         run: |
           set -euo pipefail
-          version_name=${NAVQS_VERSION:?Missing NAVQS semantic version}
-          if [[ ! "$version_name" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Invalid NAVQS version: expected MAJOR.MINOR.PATCH" >&2
-            exit 1
-          fi
-          # Each new run of this workflow has a higher run number; retries reuse it.
-          # Bound the input before arithmetic and keep the Android code within 2100000000.
-          if [[ ! "${GITHUB_RUN_NUMBER:-}" =~ ^[1-9][0-9]{0,9}$ ]] || (( GITHUB_RUN_NUMBER > 1049999000 )); then
-            echo "Invalid Android build run number" >&2
-            exit 1
-          fi
-          build_number=$((2 * GITHUB_RUN_NUMBER - 1))
-          # Flutter adds the ARM64 split offset; do not pass it as part of build-number.
-          version_code=$((2000 + build_number))
-          # Highest previously issued Android code: 2033 (run 17).
-          if (( version_code <= 2033 )); then
-            echo "Android versionCode must exceed the pre-SemVer maximum (2033)" >&2
-            exit 1
-          fi
-          echo "NAVQS $version_name (versionCode $version_code), run $GITHUB_RUN_NUMBER attempt $GITHUB_RUN_ATTEMPT, source $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          flutter build apk --release --no-pub --split-per-abi --target-platform android-arm64 \
-            --build-name "$version_name" --build-number "$build_number"
-          mkdir -p unsigned
-          apk="unsigned/TrustTunnel-NAVQS-arm64-$version_name.apk"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$apk"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.adguard.trusttunnel.control' versionCode='$version_code' versionName='$version_name'" "$RUNNER_TEMP/badging"
-          grep -Fx "application-label:'TrustTunnel NAVQS'" "$RUNNER_TEMP/badging"
-          grep -F "launchable-activity: name='com.adguard.trusttunnel.MainActivity'" "$RUNNER_TEMP/badging"
-          python3 .github/scripts/verify-app-vpn-apk.py "$apk"
+          python3 -I -B - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import subprocess
+          p = json.loads((Path(os.environ['RUNNER_TEMP']) / 'navqs-context/plan.json').read_text())
+          subprocess.run(['flutter', *p['flutter_argv']], env=os.environ | p['flutter_env'], check=True)
+          unsigned = Path(os.environ['RUNNER_TEMP']) / 'navqs-unsigned'
+          unsigned.mkdir()
+          inputs = p['apk_outputs']
+          if set(inputs) != {'arm32', 'arm64'}:
+              raise SystemExit('Incomplete Flutter output plan')
+          expected = {Path(v['flutter_output']).name for v in inputs.values()}
+          actual = {f.name for f in Path('build/app/outputs/flutter-apk').glob('*.apk')}
+          if actual != expected:
+              raise SystemExit(f'Unexpected Flutter APK outputs: {actual}')
+          for record in inputs.values():
+              shutil.copyfile(record['flutter_output'], unsigned / record['name'])
+          PY
+          printf '%s  pubspec.lock\n' "$LOCK_SHA256" | sha256sum --check --strict
+
+      - name: Preserve exact SQLite stages for independent post-sign verification
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          import shutil
+          import struct
+          root = Path(os.environ['RUNNER_TEMP']) / 'navqs-evidence'
+          root.mkdir()
+          source_root = Path('.dart_tool/hooks_runner/shared/sqlite3/build')
+          for abi, machine, cls, expected in (
+              ('armeabi-v7a', 40, 1, 'a42fa9d0f5c006d30b000d4904bc497705191c5d7330b178618546004295bb49'),
+              ('arm64-v8a', 183, 2, '0c2d3bfc8c87abceb21ed72a4bb49964121c5fe1a8ef3848d83ba907d01b6161')):
+              matches = []
+              for src in source_root.rglob('libsqlite3*.so'):
+                  if not any(part.startswith('download-') for part in src.parts):
+                      continue
+                  raw = src.read_bytes()
+                  if raw[:4] == b'\x7fELF' and len(raw) >= 20 and raw[4:6] == bytes((cls, 1)) and struct.unpack_from('<H', raw, 18)[0] == machine:
+                      matches.append(src)
+              if len(matches) != 1 or hashlib.sha256(matches[0].read_bytes()).hexdigest() != expected:
+                  raise SystemExit(f'{abi}: SQLite source is missing, ambiguous or different')
+              merged = Path('build/app/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib') / abi / 'libsqlite3.so'
+              stripped = Path('build/app/intermediates/stripped_native_libs/release/stripReleaseDebugSymbols/out/lib') / abi / 'libsqlite3.so'
+              for stage, src in [('source', matches[0]), ('merged', merged), ('stripped', stripped)]:
+                  print(f'{abi} {stage}: {src}')
+                  shutil.copyfile(src, root / f'{abi}-{stage}.so')
+          PY
+
+      - name: Verify the full unsigned APK pair and seal provenance
+        id: seal
+        run: |
+          set -euo pipefail
+          meta="$RUNNER_TEMP/navqs-context"
+          evidence="$RUNNER_TEMP/navqs-evidence"
+          unsigned="$RUNNER_TEMP/navqs-unsigned"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          for entry in "arm32:armeabi-v7a" "arm64:arm64-v8a"; do
+            short=${entry%%:*}
+            abi=${entry#*:}
+            apk="$unsigned/TrustTunnel-NAVQS-$short-$NAVQS_VERSION.apk"
+            python3 -I -B .github/scripts/verify-app-vpn-apk.py "$apk" --abi "$abi" \
+              --ndk "$ANDROID_HOME/ndk/29.0.14206865" --build-tools "$tools" \
+              --sqlite-source "$evidence/$abi-source.so" --sqlite-merged "$evidence/$abi-merged.so" \
+              --sqlite-stripped "$evidence/$abi-stripped.so"
+            if "$tools/apksigner" verify "$apk"; then
+              echo "Expected unsigned APK, found a valid signature: $apk" >&2
+              exit 1
+            fi
+          done
+          # The trusted preflight independently rejects even invalid signing blocks.
+          python3 -I -B .github/scripts/navqs-android-version.py seal \
+            --identity "$meta/identity.json" --guard "$meta/guard.json" \
+            --version "$NAVQS_VERSION" --inputs-sha256 "$NAVQS_INPUTS_SHA" \
+            --directory "$unsigned" --build-tools "$tools" --stage unsigned \
+            --manifest "$evidence/unsigned.json"
+          manifest_sha=$(sha256sum "$evidence/unsigned.json")
+          # Same approved implementation; this invocation has no signing secret.
+          # Reject invalid APK signature blocks as well as valid signatures before upload.
+          test ! -v CONTROL_SIGNING_PEM
+          bash .github/scripts/sign-android-control.sh preflight "$unsigned" "$RUNNER_TEMP/navqs-signed" \
+            "$meta/identity.json" "$meta/guard.json" "$NAVQS_VERSION" "$NAVQS_INPUTS_SHA" \
+            "$evidence/unsigned.json" "${manifest_sha%% *}"
+          (cd "$evidence" && sha256sum -- *.so unsigned.json > EVIDENCE.SHA256)
+          evidence_sha=$(sha256sum "$evidence/EVIDENCE.SHA256")
+          echo "unsigned_manifest_sha256=${manifest_sha%% *}" >> "$GITHUB_OUTPUT"
+          echo "evidence_sha256=${evidence_sha%% *}" >> "$GITHUB_OUTPUT"
+          echo "inputs_sha256=$NAVQS_INPUTS_SHA" >> "$GITHUB_OUTPUT"
+          cat "$evidence/unsigned.json" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: navqs-unsigned-intermediate
-          path: unsigned/*.apk
+          name: navqs-unsigned-intermediate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/navqs-unsigned/
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
-          overwrite: true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: navqs-build-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/navqs-evidence/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
 
   sign:
     needs: build
-    if: github.repository == 'cyberspinex/TrustTunnelFlutterClient' && github.ref == 'refs/heads/build/navqs-sync-20261210' && github.event_name == 'push'
+    if: success() && github.repository == 'cyberspinex/TrustTunnelFlutterClient' && github.ref == 'refs/heads/build/navqs-sync-20261210' && github.event_name == 'push' && !github.event.deleted
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
+    env:
+      UNSIGNED_MANIFEST_SHA: ${{ needs.build.outputs.unsigned_manifest_sha256 }}
+      EVIDENCE_SHA: ${{ needs.build.outputs.evidence_sha256 }}
+      BUILD_INPUTS_SHA: ${{ needs.build.outputs.inputs_sha256 }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-          ref: ba202d63950529120273ce426486c6ddc91d8521
-          sparse-checkout: .github/scripts
+          ref: 1c33a1c61568f650912eea499fd9f39d3bd691c5
+          sparse-checkout: |
+            /.github/scripts/
+            /android/app-vpn-sdk.rev
+          sparse-checkout-cone-mode: false
+          path: trusted
+
+      - name: Verify trusted signing code and prepare pinned Android tools
+        run: |
+          set -euo pipefail
+          test "$(git -C trusted rev-parse HEAD)" = "$TRUSTED_SIGN_SHA"
+          test "$(cat trusted/android/app-vpn-sdk.rev)" = "$ADAPTER_SHA"
+          test "$(git -C trusted hash-object .github/scripts/sign-android-control.sh)" = 29551518337f82321c9070f6f633b319ca32e0cf
+          test "$(git -C trusted hash-object .github/scripts/navqs-android-version.py)" = 63a1dd7139d724037fad0943222c40159b269121
+          test "$(git -C trusted hash-object .github/scripts/verify-app-vpn-apk.py)" = 11dabe37649844c233df37acdee7d305ab48c9d4
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" "ndk;29.0.14206865"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: navqs-unsigned-intermediate
-          path: unsigned
-      - name: Install the pinned Android build tools
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
-      - name: Sign and check each APK with the permanent control certificate
+          name: navqs-unsigned-intermediate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/navqs-unsigned
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: navqs-build-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/navqs-evidence
+
+      - *refresh_context
+
+      - name: Validate artifact provenance and preflight without the key
+        run: |
+          set -euo pipefail
+          test ! -v CONTROL_SIGNING_PEM
+          test "$NAVQS_INPUTS_SHA" = "$BUILD_INPUTS_SHA"
+          [[ "$UNSIGNED_MANIFEST_SHA" =~ ^[0-9a-f]{64}$ && "$EVIDENCE_SHA" =~ ^[0-9a-f]{64}$ ]]
+          meta="$RUNNER_TEMP/navqs-context"
+          evidence="$RUNNER_TEMP/navqs-evidence"
+          # Authenticate filenames and bytes before sha256sum reads paths; do not
+          # execute any artifact data or accept a digest packed beside itself.
+          python3 -I -B - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          import re
+          import stat
+          e = Path(os.environ['RUNNER_TEMP']) / 'navqs-evidence'
+          names = {'unsigned.json'} | {f'{abi}-{stage}.so' for abi in ('armeabi-v7a','arm64-v8a') for stage in ('source','merged','stripped')}
+          if not e.is_dir() or e.resolve() != e or set(p.name for p in e.iterdir()) != names | {'EVIDENCE.SHA256'}:
+              raise SystemExit('Unexpected evidence entries')
+          for p in e.iterdir():
+              st = p.lstat()
+              if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+                  raise SystemExit('Nonregular evidence entry')
+          lines = (e / 'EVIDENCE.SHA256').read_bytes()
+          if hashlib.sha256(lines).hexdigest() != os.environ['EVIDENCE_SHA']:
+              raise SystemExit('Evidence manifest digest mismatch')
+          seen = set()
+          for line in lines.decode('ascii').splitlines():
+              match = re.fullmatch(r'([0-9a-f]{64})  ([a-z0-9.-]+)', line)
+              if not match or match[2] not in names or match[2] in seen:
+                  raise SystemExit('Unexpected evidence manifest entry')
+              seen.add(match[2])
+              if hashlib.sha256((e / match[2]).read_bytes()).hexdigest() != match[1]:
+                  raise SystemExit('Evidence member digest mismatch')
+          if seen != names or hashlib.sha256((e / 'unsigned.json').read_bytes()).hexdigest() != os.environ['UNSIGNED_MANIFEST_SHA']:
+              raise SystemExit('Incomplete evidence or unsigned manifest differs')
+          PY
+          bash trusted/.github/scripts/sign-android-control.sh preflight \
+            "$RUNNER_TEMP/navqs-unsigned" "$RUNNER_TEMP/navqs-signed" \
+            "$meta/identity.json" "$meta/guard.json" "$NAVQS_VERSION" "$NAVQS_INPUTS_SHA" \
+            "$evidence/unsigned.json" "$UNSIGNED_MANIFEST_SHA"
+
+      # Refresh as close as possible to secret access; the trusted sign script
+      # repeats verification against the newly checked identity and guard.
+      - *refresh_context
+
+      - name: Sign both APKs with the approved trusted revision
+        id: signing
         env:
           CONTROL_SIGNING_PEM: ${{ secrets.TRUSTTUNNEL_CONTROL_SIGNING_PEM }}
-        run: bash .github/scripts/sign-android-control.sh unsigned navqs-output
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          meta="$RUNNER_TEMP/navqs-context"
+          # No pipelines/other processes inherit the signing secret from this shell.
+          # The approved script removes export before its external commands.
+          bash trusted/.github/scripts/sign-android-control.sh sign \
+            "$RUNNER_TEMP/navqs-unsigned" "$RUNNER_TEMP/navqs-signed" \
+            "$meta/identity.json" "$meta/guard.json" "$NAVQS_VERSION" "$NAVQS_INPUTS_SHA" \
+            "$RUNNER_TEMP/navqs-evidence/unsigned.json" "$UNSIGNED_MANIFEST_SHA" > "$meta/sign.log"
+          unset CONTROL_SIGNING_PEM
+          cat "$meta/sign.log"
+          signed_sha=$(sed -n 's/^SIGNED_PAIR_MANIFEST_SHA256=//p' "$meta/sign.log")
+          [[ "$signed_sha" =~ ^[0-9a-f]{64}$ ]]
+          echo "signed_manifest_sha256=$signed_sha" >> "$GITHUB_OUTPUT"
+
+      - *refresh_context
+
+      - name: Recheck both signed APKs, payloads, and full receipt without the key
+        env:
+          SIGNED_MANIFEST_SHA: ${{ steps.signing.outputs.signed_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          test ! -v CONTROL_SIGNING_PEM
+          test "$NAVQS_INPUTS_SHA" = "$BUILD_INPUTS_SHA"
+          [[ "$SIGNED_MANIFEST_SHA" =~ ^[0-9a-f]{64}$ ]]
+          meta="$RUNNER_TEMP/navqs-context"
+          evidence="$RUNNER_TEMP/navqs-evidence"
+          signed="$RUNNER_TEMP/navqs-signed"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          for entry in "arm32:armeabi-v7a" "arm64:arm64-v8a"; do
+            short=${entry%%:*}
+            abi=${entry#*:}
+            apk="$signed/TrustTunnel-NAVQS-$short-$NAVQS_VERSION.apk"
+            python3 -I -B trusted/.github/scripts/verify-app-vpn-apk.py "$apk" --abi "$abi" \
+              --ndk "$ANDROID_HOME/ndk/29.0.14206865" --build-tools "$tools" \
+              --sqlite-source "$evidence/$abi-source.so" --sqlite-merged "$evidence/$abi-merged.so" \
+              --sqlite-stripped "$evidence/$abi-stripped.so"
+            "$tools/apksigner" verify --verbose --print-certs "$apk" > "$meta/$short-signature.txt"
+            test "$(grep -c '^Number of signers:' "$meta/$short-signature.txt")" = 1
+            grep -Fxq 'Number of signers: 1' "$meta/$short-signature.txt"
+            test "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' "$meta/$short-signature.txt")" = 1
+            grep -Fxq 'Signer #1 certificate SHA-256 digest: 17e7dd89e8323447136cc9439e2157f5efb6218b52848679d0a09c1f627c3454' "$meta/$short-signature.txt"
+            grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' "$meta/$short-signature.txt"
+            "$tools/zipalign" -c -P 16 4 "$apk"
+          done
+          helper=trusted/.github/scripts/navqs-android-version.py
+          common=(--identity "$meta/identity.json" --guard "$meta/guard.json" --version "$NAVQS_VERSION" --inputs-sha256 "$NAVQS_INPUTS_SHA" --build-tools "$tools")
+          python3 -I -B "$helper" verify-new "${common[@]}" --directory "$RUNNER_TEMP/navqs-unsigned" \
+            --stage unsigned --manifest "$evidence/unsigned.json" --manifest-sha256 "$UNSIGNED_MANIFEST_SHA"
+          python3 -I -B "$helper" seal "${common[@]}" --directory "$signed" --stage signed --manifest "$meta/signed.json"
+          printf '%s  %s\n' "$SIGNED_MANIFEST_SHA" "$meta/signed.json" | sha256sum --check --strict
+          python3 -I -B "$helper" compare-payload \
+            --unsigned-manifest "$evidence/unsigned.json" --unsigned-manifest-sha256 "$UNSIGNED_MANIFEST_SHA" \
+            --signed-manifest "$meta/signed.json" --signed-manifest-sha256 "$SIGNED_MANIFEST_SHA"
+          (cd "$signed" && sha256sum --check --strict SHA256SUMS)
+          # Only after all mandatory checks succeed, form the one final artifact.
+          output="$RUNNER_TEMP/navqs-release"
+          mkdir "$output"
+          cp "$signed"/TrustTunnel-NAVQS-arm{32,64}-"$NAVQS_VERSION.apk" "$signed/SHA256SUMS" "$meta/signed.json" "$output/"
+          (cd "$output" && sha256sum --check --strict SHA256SUMS)
+          printf '%s  signed.json\n' "$SIGNED_MANIFEST_SHA" > "$output/RECEIPT.SHA256"
+          {
+            echo "TrustTunnel NAVQS $NAVQS_VERSION: ARM32 (armeabi-v7a) and ARM64 (arm64-v8a)"
+            echo "Source: $GITHUB_SHA; trusted signing revision: $TRUSTED_SIGN_SHA; adapter: $ADAPTER_SHA"
+            echo "Workflow: 422990474; run $GITHUB_RUN_ID/$GITHUB_RUN_NUMBER; attempt $GITHUB_RUN_ATTEMPT"
+            echo "Certificate SHA-256: 17e7dd89e8323447136cc9439e2157f5efb6218b52848679d0a09c1f627c3454"
+            echo "PASS: full per-ABI verification, common version, v2, one signer, alignment, unchanged payloads, SHA256SUMS"
+            echo "Retain exact issued bytes and record the receipt digest in the owner issuance ledger before further issuance."
+            echo "Choose ARM32 for 32-bit Android TV; use ARM64 for updating the ARM64 tablet."
+            echo "Physical-device acceptance and publication are separate."
+            cat "$output/RECEIPT.SHA256"
+            cat "$meta/signed.json"
+          } > "$output/REPORT.txt"
+          cat "$output/REPORT.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - *refresh_context
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: TrustTunnel-NAVQS-arm64
-          path: navqs-output/
+          name: TrustTunnel-NAVQS-arm32-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/navqs-release/
           if-no-files-found: error
           compression-level: 0
-          overwrite: true
