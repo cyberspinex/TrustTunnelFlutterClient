@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:adguard_logger/adguard_logger.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trusttunnel/common/constants/app_constants.dart';
@@ -25,6 +23,7 @@ import 'package:trusttunnel/data/repository/logging_settings_repository.dart';
 import 'package:trusttunnel/di/model/dependency_factory.dart';
 import 'package:trusttunnel/di/model/initialization_result.dart';
 import 'package:trusttunnel/di/model/repository_factory.dart';
+import 'package:trusttunnel/di/model/startup_device_mode.dart';
 import 'package:trusttunnel/feature/app/controller/windows_app_window_controller.dart';
 
 abstract class InitializationHelper {
@@ -40,7 +39,7 @@ class InitializationHelperIo extends InitializationHelper {
   Future<InitializationResult> init() async {
     final bindings = WidgetsFlutterBinding.ensureInitialized();
     FlutterNativeSplash.preserve(widgetsBinding: bindings);
-    await _updateDeviceOrientation();
+    final deviceMode = await prepareStartupDeviceMode();
 
     BaseController.observer = const LoggingControllerObserver();
 
@@ -95,6 +94,13 @@ class InitializationHelperIo extends InitializationHelper {
       additionalTags: ['app', 'initialization'],
     );
 
+    if (deviceMode == StartupDeviceMode.unknown) {
+      logger.logWarning(
+        'Android device mode unavailable; using standard navigation and system orientation',
+        additionalTags: ['app', 'initialization'],
+      );
+    }
+
     try {
       await dependenciesFactory.exportLogsLocalSource.clearTempFiles();
     } catch (error, stackTrace) {
@@ -130,6 +136,7 @@ class InitializationHelperIo extends InitializationHelper {
       repositoryFactory: repositoryFactory,
       initialVpnState: initialVpnState,
       savedVpnProfileServerId: savedVpnProfileServerId,
+      isAndroidTv: deviceMode.isAndroidTv,
     );
   }
 
@@ -186,21 +193,5 @@ class InitializationHelperIo extends InitializationHelper {
         additionalTags: ['app', 'initialization', 'deep link'],
       );
     }
-  }
-
-  Future<void> _updateDeviceOrientation() async {
-    final isWideScreen = PlatformDispatcher.instance.views.every(
-      (view) => (view.physicalSize.shortestSide / view.devicePixelRatio) >= 600,
-    );
-    final legalOrientations = [
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-      if (isWideScreen) ...[
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ],
-    ];
-
-    await SystemChrome.setPreferredOrientations(legalOrientations);
   }
 }

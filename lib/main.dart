@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:adguard_logger/adguard_logger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Router;
-import 'package:flutter/services.dart';
 import 'package:trusttunnel/common/logging/app_logger.dart';
 import 'package:trusttunnel/common/logging/extensions/db_logger_extension.dart';
 import 'package:trusttunnel/common/logging/extensions/global_error_logger_extension.dart';
@@ -43,7 +43,7 @@ Future<void> main() async {
       try {
         final initializationHelper = await const InitializationHelperIo().init();
 
-        final isAndroidTv = await _isAndroidTv();
+        final isAndroidTv = initializationHelper.isAndroidTv;
 
         runApp(
           DependencyScope(
@@ -88,16 +88,6 @@ Future<void> main() async {
     },
     dispatchError,
   );
-}
-
-Future<bool> _isAndroidTv() async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
-  const channel = MethodChannel('trusttunnel/device_mode');
-  try {
-    return await channel.invokeMethod<bool>('isTelevision') ?? false;
-  } on MissingPluginException {
-    return false;
-  }
 }
 
 void _applyGlobalErrorHandling(void Function(Object error, StackTrace? stackTrace) handleError) {

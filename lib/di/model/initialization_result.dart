@@ -10,7 +10,8 @@ import 'package:trusttunnel/di/model/repository_factory.dart';
 /// - resolved dependency graph ([dependenciesFactory]),
 /// - repository layer ([repositoryFactory]),
 /// - the initial VPN engine state ([initialVpnState]),
-/// - the server of the saved system profile ([savedVpnProfileServerId]).
+/// - the server of the saved system profile ([savedVpnProfileServerId]),
+/// - the system TV decision ([isAndroidTv]).
 ///
 /// This object is typically created once during app startup and then passed
 /// to the root of the application tree.
@@ -32,12 +33,16 @@ class InitializationResult {
   /// Lets a session started outside the app restore its server on the first frame.
   final String? savedVpnProfileServerId;
 
+  /// System TV decision used for the startup orientation and root navigation.
+  final bool isAndroidTv;
+
   /// Creates a new initialization result.
   const InitializationResult({
     required this.dependenciesFactory,
     required this.repositoryFactory,
     required this.initialVpnState,
     this.savedVpnProfileServerId,
+    this.isAndroidTv = false,
   });
 
   @override
@@ -46,6 +51,7 @@ class InitializationResult {
     repositoryFactory,
     initialVpnState,
     savedVpnProfileServerId,
+    isAndroidTv,
   );
 
   @override
@@ -54,7 +60,8 @@ class InitializationResult {
       'dependenciesFactory: $dependenciesFactory, '
       'repositoryFactory: $repositoryFactory, '
       'initialVpnState: $initialVpnState, '
-      'savedVpnProfileServerId: $savedVpnProfileServerId'
+      'savedVpnProfileServerId: $savedVpnProfileServerId, '
+      'isAndroidTv: $isAndroidTv'
       ')';
 
   @override
@@ -65,7 +72,8 @@ class InitializationResult {
         other.dependenciesFactory == dependenciesFactory &&
         other.repositoryFactory == repositoryFactory &&
         other.initialVpnState == initialVpnState &&
-        other.savedVpnProfileServerId == savedVpnProfileServerId;
+        other.savedVpnProfileServerId == savedVpnProfileServerId &&
+        other.isAndroidTv == isAndroidTv;
   }
 
   /// Creates a copy of this result with the given fields replaced.
@@ -76,10 +84,12 @@ class InitializationResult {
     RepositoryFactory? repositoryFactory,
     VpnState? initialVpnState,
     String? savedVpnProfileServerId,
+    bool? isAndroidTv,
   }) => InitializationResult(
     dependenciesFactory: dependenciesFactory ?? this.dependenciesFactory,
     repositoryFactory: repositoryFactory ?? this.repositoryFactory,
     initialVpnState: initialVpnState ?? this.initialVpnState,
     savedVpnProfileServerId: savedVpnProfileServerId ?? this.savedVpnProfileServerId,
+    isAndroidTv: isAndroidTv ?? this.isAndroidTv,
   );
 }

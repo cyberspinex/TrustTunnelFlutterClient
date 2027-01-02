@@ -27,10 +27,12 @@ import 'package:trusttunnel/data/repository/settings_repository.dart';
 import 'package:trusttunnel/data/repository/vpn_repository.dart';
 import 'package:trusttunnel/di/model/dependency_factory.dart';
 import 'package:trusttunnel/di/model/repository_factory.dart';
+import 'package:trusttunnel/di/model/startup_device_mode.dart';
 import 'package:trusttunnel/di/widgets/dependency_scope.dart';
 import 'package:trusttunnel/feature/app/app.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_controls.dart';
 import 'package:trusttunnel/feature/navigation/widgets/tv/tv_layout.dart';
+import 'package:trusttunnel/feature/navigation/widgets/tv/tv_remote.dart';
 import 'package:trusttunnel/feature/routing/routing/widgets/scope/routing_scope.dart';
 import 'package:trusttunnel/feature/routing/routing_details/model/routing_profile_name.dart';
 import 'package:trusttunnel/feature/routing/routing_details/widgets/routing_details_screen_app_bar_action.dart';
@@ -358,6 +360,97 @@ class _TvEditTest {
 }
 
 void main() {
+  for (final isTv in [true, false]) {
+    testWidgets('A1 lifecycle retains mode and sends no extra VPN command: TV=$isTv', (tester) async {
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const modeChannel = MethodChannel('trusttunnel/device_mode');
+      final requests = <Object?>[];
+      var modeQueries = 0;
+      messenger.setMockMethodCallHandler(modeChannel, (call) async {
+        expect(call.method, 'isTelevision');
+        modeQueries++;
+        return isTv;
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemChrome.setPreferredOrientations') requests.add(call.arguments);
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(modeChannel, null);
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+        tester.platformDispatcher.clearPlatformBrightnessTestValue();
+      });
+      final mode = await prepareStartupDeviceMode();
+      final expected = isTv
+          ? ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight']
+          : ['DeviceOrientation.portraitUp', 'DeviceOrientation.portraitDown'];
+      expect(mode.isAndroidTv, isTv);
+      expect(requests, [expected]);
+
+      SharedPreferences.setMockInitialValues({});
+      final deps = _Dependencies(await SharedPreferences.getInstance());
+      final nativeVpn = _NativeVpn();
+      await tester.pumpWidget(
+        DependencyScope(
+          dependenciesFactory: deps,
+          repositoryFactory: _Repositories(),
+          child: AppLoggingScope(
+            child: RoutingScope(
+              child: ExcludedRoutesScope(
+                child: ServersScope(
+                  child: VpnScope(
+                    vpnRepository: nativeVpn,
+                    appWindowControllerProvider: () => throw UnsupportedError('Android'),
+                    child: App(isAndroidTv: mode.isAndroidTv, home: const _Screen()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final appState = tester.state(find.byType(App));
+      final home = tester.element(find.byType(_Screen));
+      final vpn = VpnScope.vpnControllerOf(home, listen: false);
+      expect(find.byType(TvRemote), isTv ? findsOneWidget : findsNothing);
+      final initialCommands = List.of(nativeVpn.commands);
+      expect(initialCommands.where((command) => command == 'start' || command == 'stop'), isEmpty);
+
+      // Simulated system UI (picker, Home) and return. Flutter's own widget
+      // test binding supplies lifecycle/metrics, not a real Android window.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.view.physicalSize = const Size(540, 960);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      tester.view.physicalSize = const Size(1280, 720);
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 120);
+      await tester.pumpAndSettle();
+      tester.view.resetViewInsets();
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(App)), same(appState));
+      expect(VpnScope.vpnControllerOf(home, listen: false), same(vpn));
+      expect(find.byType(TvRemote), isTv ? findsOneWidget : findsNothing);
+      expect(modeQueries, 1);
+      expect(requests, [expected]);
+      expect(nativeVpn.commands, initialCommands);
+
+      await tester.pumpWidget(const SizedBox());
+      await nativeVpn.states.close();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
   for (final width in [390.0, 1024.0]) {
     testWidgets('Android theme, navigation, and VPN stay independent at width $width', (tester) async {
       tester.view.devicePixelRatio = 1;
