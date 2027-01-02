@@ -1,0 +1,199 @@
+name: NAVQS TV G1.2 A1 diagnostic (one attempt)
+on:
+  push:
+    branches:
+      - diag/navqs-tv-g1-2-a1-20270102
+    paths:
+      - .github/workflows/navqs-tv-g1-2-a1.yml
+permissions:
+  contents: read
+concurrency:
+  group: navqs-tv-g1-2-a1-20270102
+  cancel-in-progress: false
+jobs:
+  a1:
+    if: github.repository == 'cyberspinex/TrustTunnelFlutterClient' && github.event.before == '8e514e07a845cb88cbff5a8fb40138aab5979179' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CI: 'true'
+      F0: 61bbe3ed0edc4c91de3e58a7220b9a6c94c0d513
+      F1A: 8e514e07a845cb88cbff5a8fb40138aab5979179
+      SDK_SHA: 737ba8f885dc774b53b442759999a312c9461e4e
+      LOCK_SHA: 87321e51ccf74c4f2cd15541f35bb3dad88c3a03773811365d0490ee29ecfb8c
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact sources and prepare independent worktrees
+        id: sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$F1A"
+          test "$(git diff --name-only "$F1A" HEAD)" = ".github/workflows/navqs-tv-g1-2-a1.yml"
+          test "$(git show -s --format=%P "$F1A")" = "$F0"
+          test "$(git rev-parse "$F0^{tree}")" = 105ee40ef7ecccc2f1f9f1fd66c709d6953fc898
+          test "$(git rev-parse "$F1A^{tree}")" = 96e5a9c21349d3deac68f6b36503960ab26f9b62
+          git worktree add --detach "$RUNNER_TEMP/f0" "$F0"
+          git worktree add --detach "$RUNNER_TEMP/f1a" "$F1A"
+          mkdir -p "$RUNNER_TEMP/a1-evidence"
+          for p in f0 f1a; do
+            cd "$RUNNER_TEMP/$p"
+            git rev-parse HEAD HEAD^{tree}
+            test -z "$(git status --porcelain)"
+            echo "$LOCK_SHA  pubspec.lock" | sha256sum --check
+          done
+          test "$(git -C "$RUNNER_TEMP/f1a" hash-object test/android_tv_startup_order_test.dart)" = 43569d78e48003a557323305384ba358e78c7062
+          cp "$RUNNER_TEMP/f1a/test/android_tv_startup_order_test.dart" "$RUNNER_TEMP/f0/test/"
+      - name: Install pinned Flutter SDK
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth=1 --branch 3.47.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$SDK_SHA"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" config --no-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - name: F0 negative control (must fail for the actual portrait request)
+        id: baseline
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/f0"
+          make init
+          echo "$LOCK_SHA  pubspec.lock" | sha256sum --check
+          git diff --exit-code
+          test "$(git rev-parse HEAD)" = "$F0"
+          test "$(git hash-object test/android_tv_startup_order_test.dart)" = 43569d78e48003a557323305384ba358e78c7062
+          set +e
+          flutter test --no-pub --machine test/android_tv_startup_order_test.dart --plain-name 'A1 real init: TV=true, shortest=540, DPR=1.0' > "$RUNNER_TEMP/a1-evidence/f0.jsonl" 2> "$RUNNER_TEMP/a1-evidence/f0.stderr"
+          rc=$?
+          set -e
+          python3 - "$rc" "$RUNNER_TEMP/a1-evidence/f0.jsonl" <<'PY'
+          import json, re, sys
+          events = []
+          with open(sys.argv[2]) as source:
+              for line in source:
+                  try:
+                      events.append(json.loads(line))
+                  except json.JSONDecodeError:
+                      print(line.rstrip())
+          starts = [e['test'] for e in events if e.get('type') == 'testStart' and 'A1 real init: TV=true, shortest=540, DPR=1.0' in e.get('test', {}).get('name','')]
+          assert int(sys.argv[1]) != 0 and len(starts) == 1, (sys.argv[1], starts)
+          tid = starts[0]['id']
+          errors = [e for e in events if e.get('type') == 'error']
+          for e in errors:
+              print('F0 reported error:', e.get('error'))
+          assert len(errors) == 1 and errors[0].get('testID') == tid, errors
+          msg = errors[0].get('error','')
+          expected, actual = msg.split('Actual:', 1)
+          assert 'Expected:' in expected and re.findall(r'DeviceOrientation\.(\w+)', expected) == ['landscapeLeft','landscapeRight'], msg
+          actual = actual.split('Which:', 1)[0]
+          assert re.findall(r'DeviceOrientation\.(\w+)', actual) == ['portraitUp','portraitDown'], msg
+          assert any(e.get('type') == 'testDone' and e.get('testID') == tid and e.get('result') in ('failure','error') for e in events)
+          assert any(e.get('type') == 'done' and e.get('success') is False for e in events)
+          print('PASS: F0 rejected specifically because it requested portrait rather than landscape')
+          PY
+      - name: Initialize F1a without changing tracked files
+        id: candidate
+        if: always() && steps.sources.outcome == 'success' && steps.sdk.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/f1a"
+          test "$(git rev-parse HEAD)" = "$F1A"
+          make init
+          echo "$LOCK_SHA  pubspec.lock" | sha256sum --check
+          git diff --exit-code
+      - name: F1a format check (no writes)
+        id: format
+        if: always() && steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/f1a"
+          dart format --output=none --set-exit-if-changed \
+            lib/di/model/initialization_helper.dart lib/di/model/initialization_result.dart \
+            lib/di/model/startup_device_mode.dart lib/main.dart test/android_theme_widget_test.dart \
+            test/android_tv_startup_mode_test.dart test/android_tv_startup_order_test.dart \
+            2>&1 | tee "$RUNNER_TEMP/a1-evidence/format.log"
+      - name: F1a Flutter analyzer
+        id: analyze
+        if: always() && steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/f1a"
+          flutter analyze --no-pub 2>&1 | tee "$RUNNER_TEMP/a1-evidence/analyze.log"
+      - name: F1a A1 and related regression tests
+        id: tests
+        if: always() && steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/f1a"
+          flutter test --no-pub --reporter expanded \
+            test/android_tv_startup_order_test.dart test/android_tv_startup_mode_test.dart \
+            test/android_theme_widget_test.dart test/android_tv_layout_test.dart test/android_tv_home_test.dart \
+            2>&1 | tee "$RUNNER_TEMP/a1-evidence/f1a-tests.log"
+      - name: Verify source integrity after tests
+        id: integrity
+        if: always() && steps.sources.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in f0 f1a; do
+            cd "$RUNNER_TEMP/$p"
+            git diff --exit-code
+            echo "$LOCK_SHA  pubspec.lock" | sha256sum --check
+          done
+          test "$(git -C "$RUNNER_TEMP/f0" rev-parse HEAD)" = "$F0"
+          test "$(git -C "$RUNNER_TEMP/f1a" rev-parse HEAD)" = "$F1A"
+          test "$(git -C "$RUNNER_TEMP/f0" hash-object test/android_tv_startup_order_test.dart)" = 43569d78e48003a557323305384ba358e78c7062
+      - name: Record outcomes and enforce all gates
+        if: always()
+        shell: bash
+        env:
+          SOURCES_OUTCOME: ${{ steps.sources.outcome }}
+          SDK_OUTCOME: ${{ steps.sdk.outcome }}
+          BASELINE_OUTCOME: ${{ steps.baseline.outcome }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate.outcome }}
+          FORMAT_OUTCOME: ${{ steps.format.outcome }}
+          ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
+          TESTS_OUTCOME: ${{ steps.tests.outcome }}
+          INTEGRITY_OUTCOME: ${{ steps.integrity.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/a1-evidence"
+          failed=0
+          {
+            echo "run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT workflow_commit=$GITHUB_SHA"
+            echo "F0=$F0 F1a=$F1A SDK=$SDK_SHA"
+            for name in SOURCES SDK BASELINE CANDIDATE FORMAT ANALYZE TESTS INTEGRITY; do
+              key="${name}_OUTCOME"
+              value="${!key}"
+              echo "$name=$value"
+              if [[ "$value" != success ]]; then failed=1; fi
+            done
+          } | tee "$RUNNER_TEMP/a1-evidence/results.txt" "$GITHUB_STEP_SUMMARY"
+          # Read the recorded results rather than the subshell variable.
+          if grep -Eq '^[A-Z]+=(failure|cancelled|skipped|)$' "$RUNNER_TEMP/a1-evidence/results.txt"; then exit 1; fi
+          test "$(grep -c '^[A-Z]*=success$' "$RUNNER_TEMP/a1-evidence/results.txt")" -eq 8
+      - name: Preserve diagnostic logs only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: navqs-tv-g1-2-a1-evidence
+          path: ${{ runner.temp }}/a1-evidence/
+          retention-days: 7
+          if-no-files-found: error
